@@ -309,6 +309,48 @@ export function ProfilePage() {
   const shareUrl = savedUsername ? `${window.location.origin}/u/${savedUsername}` : null
   const usernameDirty = (savedUsername ?? '') !== username.trim().toLowerCase()
 
+  // Guided portfolio setup: the three things that take a profile from empty to a
+  // shareable public page. Each step's `done` is derived from live state so the
+  // guide checks itself off as the user goes, and disappears once fully set up.
+  const portfolioLive = Boolean(savedUsername)
+  const profileComplete = completeness === 100
+  const portfolioReady = portfolioLive && profileComplete
+  const portfolioSteps: Array<{
+    key: string
+    label: string
+    hint: string
+    done: boolean
+    action: { label: string; onClick: () => void } | null
+  }> = [
+    {
+      key: 'claim',
+      label: 'Claim your link',
+      hint: shareUrl ? shareUrl.replace(/^https?:\/\//, '') : 'Pick a username for your public URL below.',
+      done: portfolioLive,
+      action: portfolioLive
+        ? null
+        : { label: 'Choose username', onClick: () => document.getElementById('pf-username')?.focus() },
+    },
+    {
+      key: 'profile',
+      label: 'Complete your profile',
+      hint: `${doneCount} of ${checks.length} essentials added`,
+      done: profileComplete,
+      action: profileComplete
+        ? null
+        : { label: 'Finish profile', onClick: () => scrollToSection(SECTION.personal) },
+    },
+    {
+      key: 'share',
+      label: 'Share your portfolio',
+      hint: portfolioLive
+        ? 'Copy the link or open your live page.'
+        : 'Unlocks once your link is claimed.',
+      done: false,
+      action: portfolioLive ? { label: 'Copy link', onClick: handleCopyShareLink } : null,
+    },
+  ]
+
   async function handleCopyShareLink() {
     if (!shareUrl) return
     try {
@@ -761,6 +803,49 @@ export function ProfilePage() {
                   A shareable, read-only portfolio page generated from your profile — send the link to
                   recruiters or add it to your résumé.
                 </p>
+
+                {/* Guided setup — shown until the portfolio is both live (username claimed)
+                    and the profile is complete. Each step checks itself off from live state. */}
+                {!portfolioReady && (
+                  <ol className="mt-4 space-y-3 rounded-xl border border-border bg-background/60 p-4">
+                    {portfolioSteps.map((step, i) => (
+                      <li key={step.key} className="flex gap-3">
+                        <span
+                          className={cn(
+                            'mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-semibold',
+                            step.done
+                              ? 'bg-primary text-primary-foreground'
+                              : 'border border-border text-muted-foreground'
+                          )}
+                        >
+                          {step.done ? <Icon name="checkmark-outline" style={{ fontSize: 12 }} /> : i + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'text-sm font-medium',
+                                step.done ? 'text-muted-foreground' : 'text-foreground'
+                              )}
+                            >
+                              {step.label}
+                            </span>
+                            {step.action && (
+                              <button
+                                type="button"
+                                onClick={step.action.onClick}
+                                className="flex-none text-xs font-semibold text-primary hover:underline"
+                              >
+                                {step.action.label}
+                              </button>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-muted-foreground">{step.hint}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
 
                 {/* Live preview — the real public page rendered small and non-interactive.
                     Scaled from a 1280px design width so it reads as a true thumbnail; the
