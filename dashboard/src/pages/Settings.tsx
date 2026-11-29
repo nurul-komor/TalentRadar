@@ -7,6 +7,7 @@ import type {
 } from '@job-hunter/shared'
 import { apiFetch, getToken } from '../api/client'
 import { Button } from '../components/Button'
+import { useConfirm } from '../components/ConfirmDialog'
 import { FormError } from '../components/FormError'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
@@ -52,6 +53,7 @@ function AiCredentialsTab() {
   const [embeddingDimensions, setEmbeddingDimensions] = useState('')
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<string | null>(null)
+  const { confirm, dialog } = useConfirm()
 
   function hydrate(v: AiSettingsView) {
     setView(v)
@@ -80,6 +82,14 @@ function AiCredentialsTab() {
   useEffect(load, [])
 
   async function handleSave() {
+    if (
+      !(await confirm({
+        title: 'Save settings?',
+        message: 'Apply these AI settings now? Keys saved here override environment variables and take effect immediately.',
+        confirmLabel: 'Save',
+      }))
+    )
+      return
     setSaving(true)
     setError(null)
     setMessage(null)
@@ -115,6 +125,15 @@ function AiCredentialsTab() {
   }
 
   async function clearKey(name: 'anthropic' | 'openai' | 'gemini') {
+    if (
+      !(await confirm({
+        title: `Clear ${name} key?`,
+        message: 'Remove the saved API key for this provider. You can set it again later.',
+        confirmLabel: 'Clear',
+        destructive: true,
+      }))
+    )
+      return
     setSaving(true)
     setError(null)
     setMessage(null)
@@ -134,6 +153,14 @@ function AiCredentialsTab() {
   }
 
   async function handleTest() {
+    if (
+      !(await confirm({
+        title: 'Test connection?',
+        message: 'Run a live check against the configured provider and embedder?',
+        confirmLabel: 'Test',
+      }))
+    )
+      return
     setTesting(true)
     setTestResult(null)
     try {
@@ -156,6 +183,7 @@ function AiCredentialsTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      {dialog}
       <div className={card}>
         <h3 className="font-semibold text-slate-900 dark:text-white">Language model</h3>
         <p className={`mt-1 ${helpText}`}>
@@ -294,7 +322,7 @@ interface VectorStatus {
   dimensions: number
   embedderReady: boolean
   vectorSearch: string
-  counts: { total: number; embedded: number; pending: number; unembedded: number }
+  counts: { total: number; embedded: number; pending: number; unembedded: number; excluded: number }
 }
 
 interface VectorJob {
@@ -314,6 +342,10 @@ function VectorsTab() {
   const [runResult, setRunResult] = useState<string | null>(null)
   const [jobs, setJobs] = useState<VectorJob[]>([])
   const [filter, setFilter] = useState<'all' | 'embedded' | 'unembedded'>('all')
+  const [page, setPage] = useState(0)
+  const [jobTotal, setJobTotal] = useState(0)
+  const PAGE_SIZE = 25
+  const { confirm, dialog } = useConfirm()
 
   function loadStatus() {
     apiFetch('/admin/vectors/status')
@@ -325,46 +357,111 @@ function VectorsTab() {
   }
 
   function loadJobs() {
-    const q = filter === 'all' ? '' : `?filter=${filter}`
-    apiFetch(`/admin/vectors/jobs${q}`)
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), skip: String(page * PAGE_SIZE) })
+    if (filter !== 'all') params.set('filter', filter)
+    apiFetch(`/admin/vectors/jobs?${params.toString()}`)
       .then(async (res) => {
         if (!res.ok) throw new Error('Failed to load jobs.')
         const body = await res.json()
+        const total = body.total ?? 0
         setJobs(body.items)
+        setJobTotal(total)
+        // If a filtered total shrank (e.g. a job left the "unembedded" set after re-embedding),
+        // snap back onto the last page that still has rows instead of showing an empty page.
+        if (page > 0 && page * PAGE_SIZE >= total) setPage(Math.max(0, Math.ceil(total / PAGE_SIZE) - 1))
       })
       .catch((e) => setError(e.message))
   }
 
   useEffect(loadStatus, [])
-  useEffect(loadJobs, [filter])
+  useEffect(loadJobs, [filter, page])
 
-  async function reindex(force: boolean) {
-    setBusy(true)
-    setRunResult(null)
-    setError(null)
-    try {
-      const res = await apiFetch(`/admin/vectors/reindex${force ? '?force=true' : ''}`, { method: 'POST' })
+  // Embedding runs in bounded batches server-side; loop here until nothing is left (or a batch
+  // makes no progress, which means the rest are failing — stop instead of spinning forever).
+  async function embedLoop() {
+    let embeddedTotal = 0
+    for (;;) {
+      const res = await apiFetch('/admin/vectors/reindex?limit=50', { method: 'POST' })
       const body = await res.json()
       if (!res.ok) throw new Error(body.error ?? 'Reindex failed.')
-      setRunResult(
-        `Checked ${body.checked}, embedded ${body.embedded}, skipped ${body.skipped}, deferred ${body.deferred}, failed ${body.failed}.`
-      )
+      embeddedTotal += body.embedded ?? 0
       loadStatus()
-      loadJobs()
+      if ((body.embedded ?? 0) === 0 || (body.remaining ?? 0) === 0) {
+        setRunResult(
+          `Done. Embedded ${embeddedTotal} job${embeddedTotal === 1 ? '' : 's'}.` +
+            (body.remaining ? ` ${body.remaining} could not be embedded.` : '')
+        )
+        return
+      }
+      setRunResult(`Embedding… ${embeddedTotal} done, ${body.remaining} to go.`)
+    }
+  }
+
+  async function embedMissing() {
+    if (
+      !(await confirm({
+        title: 'Embed missing jobs?',
+        message: 'Generate embeddings for every job that doesn’t have one yet. This may take a while.',
+        confirmLabel: 'Embed',
+      }))
+    )
+      return
+    setBusy(true)
+    setRunResult('Embedding…')
+    setError(null)
+    try {
+      await embedLoop()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Reindex failed.')
     } finally {
       setBusy(false)
+      loadJobs()
+    }
+  }
+
+  async function fullReindex() {
+    if (
+      !(await confirm({
+        title: 'Full reindex?',
+        message: 'This clears every job’s vector and re-embeds all of them from scratch. It can take several minutes — keep this page open until it finishes.',
+        confirmLabel: 'Reindex',
+        destructive: true,
+      }))
+    )
+      return
+    setBusy(true)
+    setRunResult('Resetting vectors…')
+    setError(null)
+    try {
+      const res = await apiFetch('/admin/vectors/reindex?reset=true', { method: 'POST' })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.error ?? 'Reset failed.')
+      await embedLoop()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Reindex failed.')
+    } finally {
+      setBusy(false)
+      loadJobs()
     }
   }
 
   async function reembedOne(id: string) {
+    if (!(await confirm({ title: 'Re-embed this job?', confirmLabel: 'Re-embed' }))) return
     await apiFetch(`/admin/vectors/jobs/${id}/reembed`, { method: 'POST' })
     loadStatus()
     loadJobs()
   }
 
   async function clearOne(id: string) {
+    if (
+      !(await confirm({
+        title: 'Clear embedding?',
+        message: 'Remove this job’s vector. It can be regenerated later with Re-embed.',
+        confirmLabel: 'Clear',
+        destructive: true,
+      }))
+    )
+      return
     await apiFetch(`/admin/vectors/jobs/${id}/embedding`, { method: 'DELETE' })
     loadStatus()
     loadJobs()
@@ -372,6 +469,7 @@ function VectorsTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      {dialog}
       {error && <FormError message={error} />}
       <div className={card}>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
@@ -400,15 +498,24 @@ function VectorsTab() {
             <dd className="mt-1 font-semibold text-amber-600">{status?.counts.unembedded ?? '—'}</dd>
           </div>
           <div>
+            <dt className={helpText}>Excluded</dt>
+            <dd
+              className="mt-1 font-semibold text-slate-500"
+              title="Jobs from unscored sources (e.g. government) are intentionally never embedded."
+            >
+              {status?.counts.excluded ?? '—'}
+            </dd>
+          </div>
+          <div>
             <dt className={helpText}>Total</dt>
             <dd className="mt-1 font-semibold text-slate-900 dark:text-white">{status?.counts.total ?? '—'}</dd>
           </div>
         </dl>
         <div className="mt-6 flex gap-3">
-          <Button onClick={() => reindex(false)} disabled={busy || !status?.embedderReady}>
+          <Button onClick={embedMissing} disabled={busy || !status?.embedderReady}>
             {busy ? 'Working…' : 'Embed missing'}
           </Button>
-          <Button variant="ghost" onClick={() => reindex(true)} disabled={busy || !status?.embedderReady}>
+          <Button variant="ghost" onClick={fullReindex} disabled={busy || !status?.embedderReady}>
             Full reindex
           </Button>
         </div>
@@ -424,7 +531,10 @@ function VectorsTab() {
           <select
             className="ml-auto h-8 rounded-md border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-800"
             value={filter}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter)
+              setPage(0)
+            }}
           >
             <option value="all">All</option>
             <option value="embedded">Embedded</option>
@@ -477,6 +587,32 @@ function VectorsTab() {
             </tbody>
           </table>
         </div>
+        {jobTotal > 0 && (
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className={helpText}>
+              {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, jobTotal)} of {jobTotal}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                className="h-8 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:enabled:hover:bg-slate-700"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0}
+              >
+                Previous
+              </button>
+              <span className={`${helpText} tabular-nums`}>
+                Page {page + 1} / {Math.max(1, Math.ceil(jobTotal / PAGE_SIZE))}
+              </span>
+              <button
+                className="h-8 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:enabled:hover:bg-slate-700"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={(page + 1) * PAGE_SIZE >= jobTotal}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -499,6 +635,7 @@ function FilesTab() {
   const [configured, setConfigured] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const { confirm, dialog } = useConfirm()
 
   function load() {
     setError(null)
@@ -515,6 +652,15 @@ function FilesTab() {
   useEffect(load, [])
 
   async function remove(publicId: string) {
+    if (
+      !(await confirm({
+        title: 'Delete file?',
+        message: 'Permanently delete this file from storage. This cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      }))
+    )
+      return
     setError(null)
     try {
       const res = await apiFetch(`/admin/files?publicId=${encodeURIComponent(publicId)}`, { method: 'DELETE' })
@@ -526,6 +672,14 @@ function FilesTab() {
   }
 
   async function upload(file: File) {
+    if (
+      !(await confirm({
+        title: 'Upload file?',
+        message: `Upload “${file.name}” to storage?`,
+        confirmLabel: 'Upload',
+      }))
+    )
+      return
     setUploading(true)
     setError(null)
     try {
@@ -554,6 +708,7 @@ function FilesTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      {dialog}
       {error && <FormError message={error} />}
       <div className={card}>
         <label className="flex cursor-pointer items-center gap-3">

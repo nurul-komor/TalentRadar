@@ -16,6 +16,18 @@ function stageClass(stage: Stage, target: Stage, order: Stage[]): string {
   return order.indexOf(stage) > order.indexOf(target) ? 'done' : ''
 }
 
+// Turn a Cloudinary raw delivery URL into a forced-download URL by inserting the
+// `fl_attachment` flag after `/upload/`, so the browser saves the original file
+// (Content-Disposition: attachment) instead of opening it inline. Any non-Cloudinary
+// URL is returned unchanged.
+function cvDownloadUrl(url: string): string {
+  const marker = '/upload/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return url
+  const insertAt = idx + marker.length
+  return `${url.slice(0, insertAt)}fl_attachment/${url.slice(insertAt)}`
+}
+
 function validateCvFile(file: File): string | null {
   if (!ACCEPTED_MIME_TYPES.has(file.type)) {
     return 'Unsupported file type. Upload a PDF or DOCX.'
@@ -237,6 +249,16 @@ export function CvPage() {
                   <Button type="button" onClick={startReplace}>
                     Replace CV
                   </Button>
+                  {profile?.cvFileUrl && (
+                    <a
+                      href={cvDownloadUrl(profile.cvFileUrl)}
+                      className="btn btn-ghost"
+                      download
+                      rel="noreferrer"
+                    >
+                      Download CV
+                    </a>
+                  )}
                   <Link to="/profile" className="btn btn-ghost">
                     Back to profile
                   </Link>

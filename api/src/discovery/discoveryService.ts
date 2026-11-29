@@ -2,6 +2,7 @@ import type { Db } from 'mongodb'
 import type { Job } from '@job-hunter/shared'
 import { normalizeUrl } from './normalizeUrl.js'
 import { repairMojibake } from './textEncoding.js'
+import { notifyNewJobs } from '../notifications/newJobsEmail.js'
 import type { JobSource, RawJobPosting } from './types.js'
 
 const DEDUPE_WINDOW_DAYS = 60
@@ -138,7 +139,7 @@ export async function runDiscovery(db: Db, sources: JobSource[]): Promise<Discov
   // up jobs from every other, fast source for the length of the whole run.
   const sourceTotals = await Promise.all(sources.map((source) => runSource(db, source)))
 
-  return sourceTotals.reduce<DiscoveryResult>(
+  const result = sourceTotals.reduce<DiscoveryResult>(
     (acc, totals) => ({
       discovered: acc.discovered + totals.discovered,
       duplicates: acc.duplicates + totals.duplicates,
@@ -146,4 +147,12 @@ export async function runDiscovery(db: Db, sources: JobSource[]): Promise<Discov
     }),
     { discovered: 0, duplicates: 0, errors: [] }
   )
+
+  // Best-effort "new jobs just added" email to all users — throttled to once per calendar day and
+  // fully self-contained (reads config from env, never throws), so it covers both the manual
+  // /discovery/run and the cron /cron/discovery paths without touching either handler or blocking
+  // the sync. No-ops when no new jobs landed or Resend isn't configured.
+  await notifyNewJobs(db, result.discovered)
+
+  return result
 }

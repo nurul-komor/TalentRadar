@@ -10,6 +10,7 @@ import type { ResumeExtractor } from '../profile/types.js'
 import { isWithinBudget, recordUsage } from '../scoring/aiUsageService.js'
 import type { Embedder } from '../embeddings/embeddingProvider.js'
 import { embedProfile } from '../suggestions/embeddingService.js'
+import { RESERVED_USERNAMES } from '../profile/profileService.js'
 
 const MAX_CV_FILE_BYTES = 10 * 1024 * 1024
 
@@ -61,11 +62,42 @@ export function createProfileRoutes(
     }
 
     const profiles = db.collection('profiles')
-    const result = await profiles.findOneAndUpdate(
-      { _id: new ObjectId(c.get('profileId')) },
-      { $set: { ...parsed.data, updatedAt: new Date().toISOString() } },
-      { returnDocument: 'after', projection: PROFILE_PROJECTION }
-    )
+
+    // When a username is being set (not cleared), guard it: ZodSchema already
+    // normalized it to the lowercase slug, so we only need to block reserved
+    // handles and enforce uniqueness against other profiles. The unique index is
+    // the real backstop; this check gives a clean 409 instead of a write error.
+    if (typeof parsed.data.username === 'string') {
+      const username = parsed.data.username
+      if (RESERVED_USERNAMES.has(username)) {
+        return c.json({ error: 'That username is reserved. Please choose another.' }, 409)
+      }
+      const taken = await profiles.findOne({
+        username,
+        _id: { $ne: new ObjectId(c.get('profileId')) },
+      })
+      if (taken) {
+        return c.json({ error: 'That username is already taken.' }, 409)
+      }
+    }
+
+    const result = await profiles
+      .findOneAndUpdate(
+        { _id: new ObjectId(c.get('profileId')) },
+        { $set: { ...parsed.data, updatedAt: new Date().toISOString() } },
+        { returnDocument: 'after', projection: PROFILE_PROJECTION }
+      )
+      // A race past the app-level check surfaces as a duplicate-key error from the
+      // unique index — translate it to the same clean 409.
+      .catch((reason: unknown) => {
+        if (reason && typeof reason === 'object' && (reason as { code?: number }).code === 11000) {
+          return 'duplicate' as const
+        }
+        throw reason
+      })
+    if (result === 'duplicate') {
+      return c.json({ error: 'That username is already taken.' }, 409)
+    }
     if (!result) {
       return c.json({ error: 'profile not found' }, 404)
     }

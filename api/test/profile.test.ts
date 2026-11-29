@@ -118,6 +118,77 @@ describe('profile routes', () => {
     expect(res.status).toBe(400)
   })
 
+  it('sets and normalizes a username to the lowercase slug', async () => {
+    const token = await registerAndGetToken(app)
+    const res = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'Jane-DOE' }),
+    })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { username: string }
+    expect(body.username).toBe('jane-doe')
+  })
+
+  it('rejects an invalid username', async () => {
+    const token = await registerAndGetToken(app)
+    const res = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'ab' }),
+    })
+    expect(res.status).toBe(400)
+  })
+
+  it('rejects a reserved username with 409', async () => {
+    const token = await registerAndGetToken(app)
+    const res = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin' }),
+    })
+    expect(res.status).toBe(409)
+  })
+
+  it('rejects a username already taken by another profile with 409', async () => {
+    const owner = await registerAndGetToken(app)
+    await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${owner}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'taken-handle' }),
+    })
+
+    // A second account registers and tries to claim the same handle.
+    const otherRes = await app.request('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'second-owner@example.com', password: 'password123' }),
+    })
+    const { token: other } = (await otherRes.json()) as AuthResponseBody
+    const res = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${other}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'TAKEN-HANDLE' }),
+    })
+    expect(res.status).toBe(409)
+  })
+
+  it('lets a profile keep its own username on a subsequent save', async () => {
+    const token = await registerAndGetToken(app)
+    const first = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'keeper' }),
+    })
+    expect(first.status).toBe(200)
+    const again = await app.request('/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'keeper' }),
+    })
+    expect(again.status).toBe(200)
+  })
+
   it('rejects a CV upload with no token', async () => {
     const res = await app.request('/profile/cv', { method: 'POST' })
     expect(res.status).toBe(401)

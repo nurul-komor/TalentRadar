@@ -5,6 +5,7 @@ import { apiFetch } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { isAdmin } from '../../lib/syncAccess'
 import { Button } from '../../components/Button'
+import { Checkbox } from '../../components/ui/checkbox'
 import { FormError } from '../../components/FormError'
 import { Icon } from '../../components/Icon'
 import { useScrollReveal } from '../../hooks/useScrollReveal'
@@ -43,6 +44,9 @@ export function AdminUsersPage() {
   const [users, setUsers] = useState<Profile[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [impersonatingId, setImpersonatingId] = useState<string | null>(null)
+  const [confirmTargets, setConfirmTargets] = useState<Profile[] | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortKey>('newest')
@@ -79,6 +83,58 @@ export function AdminUsersPage() {
       setError('Could not reach the server.')
     } finally {
       setImpersonatingId(null)
+    }
+  }
+
+  // A user can be deleted unless it's the current admin's own account or another admin account.
+  function canDelete(user: Profile): boolean {
+    return Boolean(user._id) && user.email !== currentEmail && !isAdmin(user.email)
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function handleConfirmDelete() {
+    const targets = confirmTargets
+    if (!targets || targets.length === 0) return
+    const ids = targets.map((u) => u._id).filter((id): id is string => Boolean(id))
+    setError(null)
+    setDeleting(true)
+    try {
+      const res = await apiFetch('/admin/users/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      })
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null
+        setError(data?.error ? `Could not delete: ${data.error}.` : 'Could not delete the selected users.')
+        return
+      }
+      const { deleted, skipped } = (await res.json()) as {
+        deleted: string[]
+        skipped: Array<{ id: string; reason: string }>
+      }
+      const removed = new Set(deleted)
+      setUsers((prev) => (prev ? prev.filter((u) => !u._id || !removed.has(u._id)) : prev))
+      setSelected((prev) => {
+        const next = new Set(prev)
+        removed.forEach((id) => next.delete(id))
+        return next
+      })
+      if (skipped.length > 0) {
+        setError(`Deleted ${deleted.length}; skipped ${skipped.length} (${skipped[0].reason}).`)
+      }
+      setConfirmTargets(null)
+    } catch {
+      setError('Could not reach the server.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -119,6 +175,23 @@ export function AdminUsersPage() {
     }
     return sorted
   }, [users, filter, search, sort])
+
+  // Selection is driven off the currently visible, deletable rows. The header checkbox toggles
+  // all of them; the bulk bar acts on everything selected (across filters).
+  const selectableFiltered = filtered.filter(canDelete)
+  const allFilteredSelected =
+    selectableFiltered.length > 0 && selectableFiltered.every((u) => selected.has(u._id!))
+  const someFilteredSelected = selectableFiltered.some((u) => selected.has(u._id!))
+  const selectedTargets = (users ?? []).filter((u) => u._id && selected.has(u._id))
+
+  function toggleSelectAll() {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (allFilteredSelected) selectableFiltered.forEach((u) => next.delete(u._id!))
+      else selectableFiltered.forEach((u) => next.add(u._id!))
+      return next
+    })
+  }
 
   const FILTERS: Array<{ key: FilterKey; label: string; count: number }> = [
     { key: 'all', label: 'All', count: counts.all },
@@ -193,12 +266,42 @@ export function AdminUsersPage() {
             ))}
           </div>
 
+          {selected.size > 0 && (
+            <div className="jt-bulkbar">
+              <span className="jt-bulkbar-count">
+                <b>{selected.size}</b> selected
+              </span>
+              <span style={{ display: 'inline-flex', gap: 8 }}>
+                <Button
+                  variant="ghost"
+                  size="default"
+                  className="btn-sm"
+                  onClick={() => setSelected(new Set())}
+                >
+                  Clear
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="default"
+                  className="btn-sm aj-danger inline-flex items-center gap-1.5"
+                  onClick={() => setConfirmTargets(selectedTargets)}
+                >
+                  <Icon name="trash-outline" size={16} />
+                  Delete selected
+                </Button>
+              </span>
+            </div>
+          )}
+
           {users === null && !error ? (
             <div className="jt-table-wrap">
               <table className="jt-table">
                 <tbody>
                   {Array.from({ length: 5 }).map((_, index) => (
                     <tr key={index}>
+                      <td style={{ width: 44 }}>
+                        <span className="sk" style={{ width: 16, height: 16, borderRadius: 4 }} />
+                      </td>
                       <td>
                         <div className="jt-cell-co">
                           <span className="sk" style={{ width: 36, height: 36, borderRadius: '50%' }} />
@@ -213,6 +316,9 @@ export function AdminUsersPage() {
                       </td>
                       <td>
                         <span className="sk" style={{ width: 90, height: 12 }} />
+                      </td>
+                      <td>
+                        <span className="sk" style={{ width: 80, height: 12 }} />
                       </td>
                       <td>
                         <span className="sk" style={{ width: 110, height: 30, borderRadius: 10, marginLeft: 'auto' }} />
@@ -232,9 +338,19 @@ export function AdminUsersPage() {
               <table className="jt-table">
                 <thead>
                   <tr>
+                    <th style={{ width: 44 }}>
+                      <Checkbox
+                        checked={allFilteredSelected}
+                        indeterminate={!allFilteredSelected && someFilteredSelected}
+                        onCheckedChange={toggleSelectAll}
+                        disabled={selectableFiltered.length === 0}
+                        aria-label="Select all users"
+                      />
+                    </th>
                     <th>User</th>
                     <th>Status</th>
                     <th>Registered</th>
+                    <th>Last active</th>
                     <th aria-label="Actions" />
                   </tr>
                 </thead>
@@ -243,8 +359,18 @@ export function AdminUsersPage() {
                     const isSelf = user.email === currentEmail
                     const busy = impersonatingId === user._id
                     const admin = isAdmin(user.email)
+                    const selectable = canDelete(user)
+                    const checked = Boolean(user._id && selected.has(user._id))
                     return (
-                      <tr key={user._id ?? user.email}>
+                      <tr key={user._id ?? user.email} className={checked ? 'is-selected' : ''}>
+                        <td style={{ width: 44 }}>
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => user._id && toggleSelected(user._id)}
+                            disabled={!selectable}
+                            aria-label={`Select ${user.email}`}
+                          />
+                        </td>
                         <td>
                           <div className="jt-cell-co">
                             <span className="avatar" aria-hidden="true">
@@ -277,18 +403,46 @@ export function AdminUsersPage() {
                             'never'
                           )}
                         </td>
+                        <td>
+                          {user.lastActiveAt ? (
+                            <span title={absoluteLocalTime(user.lastActiveAt)}>
+                              {relativeTimeFromNow(user.lastActiveAt)}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--muted-text)' }}>Never</span>
+                          )}
+                        </td>
                         <td style={{ textAlign: 'right' }}>
-                          <Button
-                            variant="ghost"
-                            size="default"
-                            className="btn-sm inline-flex items-center gap-1.5"
-                            disabled={isSelf || busy || impersonatingId !== null || !user._id}
-                            onClick={() => user._id && handleImpersonate(user._id)}
-                            title={isSelf ? "That's you" : 'Log in as this user'}
-                          >
-                            <Icon name="enter-outline" size={16} />
-                            {isSelf ? 'You' : busy ? 'Logging in…' : 'Login as user'}
-                          </Button>
+                          <span style={{ display: 'inline-flex', gap: 8, justifyContent: 'flex-end' }}>
+                            <Button
+                              variant="ghost"
+                              size="default"
+                              className="btn-sm inline-flex items-center gap-1.5"
+                              disabled={isSelf || busy || impersonatingId !== null || !user._id}
+                              onClick={() => user._id && handleImpersonate(user._id)}
+                              title={isSelf ? "That's you" : 'Log in as this user'}
+                            >
+                              <Icon name="enter-outline" size={16} />
+                              {isSelf ? 'You' : busy ? 'Logging in…' : 'Login as user'}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="default"
+                              className="btn-sm aj-danger inline-flex items-center gap-1.5"
+                              disabled={isSelf || admin || deleting || !user._id}
+                              onClick={() => setConfirmTargets([user])}
+                              title={
+                                isSelf
+                                  ? "You can't delete yourself"
+                                  : admin
+                                    ? "Admin accounts can't be deleted here"
+                                    : 'Delete this user'
+                              }
+                            >
+                              <Icon name="trash-outline" size={16} />
+                              Delete
+                            </Button>
+                          </span>
                         </td>
                       </tr>
                     )
@@ -299,6 +453,122 @@ export function AdminUsersPage() {
           )}
         </div>
       </section>
+
+      {confirmTargets && confirmTargets.length > 0 && (
+        <div
+          className="jt-overlay"
+          onClick={() => !deleting && setConfirmTargets(null)}
+          style={{ alignItems: 'center', justifyContent: 'center' }}
+        >
+          <div
+            className="jt-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !deleting) setConfirmTargets(null)
+            }}
+          >
+            <div className="jt-drawer-h">
+              <h2 id="delete-user-title">
+                {confirmTargets.length === 1 ? 'Delete user' : `Delete ${confirmTargets.length} users`}
+              </h2>
+              <button
+                type="button"
+                className="jt-icon-btn"
+                onClick={() => setConfirmTargets(null)}
+                disabled={deleting}
+                aria-label="Close"
+              >
+                <Icon name="close-outline" />
+              </button>
+            </div>
+            <div className="jt-modal-body">
+              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    background: 'var(--surface-2)',
+                    color: 'var(--destructive)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="alert-circle-outline" size={22} />
+                </span>
+                <div style={{ fontSize: 14, color: 'var(--fg-2)', lineHeight: 1.6, minWidth: 0 }}>
+                  {confirmTargets.length === 1 ? (
+                    <>
+                      <p style={{ color: 'var(--fg)', fontWeight: 600, marginBottom: 6 }}>
+                        Permanently delete{' '}
+                        {displayNameFor(confirmTargets[0]) !== '—'
+                          ? displayNameFor(confirmTargets[0])
+                          : confirmTargets[0].email}
+                        ?
+                      </p>
+                      <p>
+                        This removes the account <b>{confirmTargets[0].email}</b> and everything it
+                        owns — saved jobs, applications, generated materials, and uploaded CV. This
+                        action can&apos;t be undone.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p style={{ color: 'var(--fg)', fontWeight: 600, marginBottom: 6 }}>
+                        Permanently delete {confirmTargets.length} user accounts?
+                      </p>
+                      <p style={{ marginBottom: 10 }}>
+                        This removes each account and everything it owns — saved jobs, applications,
+                        generated materials, and uploaded CVs. This action can&apos;t be undone.
+                      </p>
+                      <ul
+                        style={{
+                          maxHeight: 140,
+                          overflowY: 'auto',
+                          margin: 0,
+                          paddingLeft: 18,
+                          listStyle: 'disc',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 3,
+                        }}
+                      >
+                        {confirmTargets.map((u) => (
+                          <li key={u._id ?? u.email}>{u.email}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="jt-drawer-foot" style={{ justifyContent: 'flex-end' }}>
+              <Button variant="ghost" onClick={() => setConfirmTargets(null)} disabled={deleting}>
+                Cancel
+              </Button>
+              <Button
+                variant="ghost"
+                className="btn-danger inline-flex items-center gap-1.5"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+              >
+                <Icon name="trash-outline" size={16} />
+                {deleting
+                  ? 'Deleting…'
+                  : confirmTargets.length === 1
+                    ? 'Delete user'
+                    : `Delete ${confirmTargets.length} users`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

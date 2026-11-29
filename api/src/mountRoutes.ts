@@ -31,6 +31,7 @@ import { createAdzunaSource } from './discovery/sources/adzuna.js'
 import { pageEvidenceVerifier } from './verification/pageEvidenceVerifier.js'
 import { createCloudinaryUploader } from './profile/cloudinaryStorage.js'
 import { createSuggestionsRoutes } from './routes/suggestions.js'
+import { createActivityTracker } from './middleware/activity.js'
 import type { AiRuntime } from './ai/aiRuntime.js'
 
 export function mountRoutes(
@@ -61,6 +62,10 @@ export function mountRoutes(
   ]
   // The CV uploader is env-only (Cloudinary), unaffected by AI settings, so it's built once.
   const cvUploader = createCloudinaryUploader(process.env)
+
+  // Refresh each account's last-active timestamp on any authenticated request (best-effort,
+  // throttled). Mounted before the routes so it wraps every endpoint.
+  app.use('*', createActivityTracker(db, jwtSecret))
 
   app.route('/auth', createAuthRoutes(db, jwtSecret))
   app.route(

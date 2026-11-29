@@ -8,7 +8,6 @@ import { useAuth } from '../auth/AuthContext'
 import { FormError } from '../components/FormError'
 import { ScoreRing } from '../components/ScoreRing'
 import { profileRequiredChecks, type ProfileCheckKey } from '../lib/profileCompleteness'
-import { materialFileName } from '../lib/filename'
 import {
   EducationEntryFields,
   ExperienceEntryFields,
@@ -21,7 +20,7 @@ import {
   sanitizeResumeForSave,
   updateEntryAt,
 } from '../components/resumeFields'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -186,6 +185,8 @@ export function ProfilePage() {
   const { refreshProfile } = useAuth()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [resume, setResume] = useState<Resume>(emptyResume)
+  const [username, setUsername] = useState('')
+  const [copied, setCopied] = useState(false)
   const [workAuthorization, setWorkAuthorization] = useState<WorkAuthorization>('unknown')
   const [countries, setCountries] = useState<string[]>([])
   const [targetRoles, setTargetRoles] = useState<string[]>([])
@@ -195,8 +196,6 @@ export function ProfilePage() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [generatingCv, setGeneratingCv] = useState(false)
-  const [cvExportError, setCvExportError] = useState<string | null>(null)
   // Snapshot of the last-persisted form state; compared against the live form
   // to drive the "unsaved changes" affordance and disable Save when clean.
   const [baseline, setBaseline] = useState<string | null>(null)
@@ -211,6 +210,7 @@ export function ProfilePage() {
       const loadedResume = { ...emptyResume(), ...data.resume }
       setProfile(data)
       setResume(loadedResume)
+      setUsername(data.username ?? '')
       setWorkAuthorization(data.eligibility.workAuthorization)
       setCountries(data.eligibility.countries)
       setTargetRoles(data.preferences.targetRoles)
@@ -220,6 +220,7 @@ export function ProfilePage() {
       setBaseline(
         JSON.stringify({
           resume: loadedResume,
+          username: data.username ?? '',
           workAuthorization: data.eligibility.workAuthorization,
           countries: data.eligibility.countries,
           targetRoles: data.preferences.targetRoles,
@@ -233,8 +234,8 @@ export function ProfilePage() {
 
   const snapshot = useMemo(
     () =>
-      JSON.stringify({ resume, workAuthorization, countries, targetRoles, locations, remoteOnly, minSalaryUsd }),
-    [resume, workAuthorization, countries, targetRoles, locations, remoteOnly, minSalaryUsd]
+      JSON.stringify({ resume, username, workAuthorization, countries, targetRoles, locations, remoteOnly, minSalaryUsd }),
+    [resume, username, workAuthorization, countries, targetRoles, locations, remoteOnly, minSalaryUsd]
   )
   const dirty = baseline != null && snapshot !== baseline
 
@@ -254,6 +255,8 @@ export function ProfilePage() {
       const allComplete = checks.every((c) => c.done)
       const body: Record<string, unknown> = {
         resume: clean,
+        // Empty clears the handle; a value is normalized to the slug form server-side.
+        username: username.trim() ? username.trim() : null,
         eligibility: { workAuthorization, countries },
         preferences: {
           targetRoles,
@@ -269,42 +272,23 @@ export function ProfilePage() {
       }
       const res = await apiFetch('/profile', { method: 'PUT', body: JSON.stringify(body) })
       if (!res.ok) {
-        setError('Failed to save profile.')
+        // Surface a specific reason (e.g. username taken/reserved/invalid) when the API sends one.
+        const reason = await res
+          .json()
+          .then((data: { error?: string }) => data.error)
+          .catch(() => null)
+        setError(reason || 'Failed to save profile.')
         return
       }
-      setProfile(await res.json())
+      const updated: Profile = await res.json()
+      setProfile(updated)
+      setUsername(updated.username ?? '')
       setSaved(true)
       // Re-baseline so the form reads as clean again after a successful save.
       setBaseline(snapshot)
       await refreshProfile()
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function handleGenerateCv() {
-    setCvExportError(null)
-    setGeneratingCv(true)
-    try {
-      const res = await apiFetch('/profile/cv/export')
-      if (!res.ok) {
-        setCvExportError('Failed to generate CV.')
-        return
-      }
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      // No job attached to the base CV, so jobTitle is omitted → FirstName_LastName_CV.pdf.
-      link.download = materialFileName({ fullName: resume.fullName, kind: 'cv', ext: 'pdf' })
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
-    } catch {
-      setCvExportError('Failed to generate CV.')
-    } finally {
-      setGeneratingCv(false)
     }
   }
 
@@ -318,6 +302,23 @@ export function ProfilePage() {
     .filter((c) => c.target === SECTION.personal)
     .every((c) => c.done)
   const linksComplete = checks.filter((c) => c.target === SECTION.links).every((c) => c.done)
+
+  // The share link points at the *persisted* handle, so it stays valid until a new
+  // username is saved. `usernameDirty` nudges the user to save when the field differs.
+  const savedUsername = profile?.username ?? null
+  const shareUrl = savedUsername ? `${window.location.origin}/u/${savedUsername}` : null
+  const usernameDirty = (savedUsername ?? '') !== username.trim().toLowerCase()
+
+  async function handleCopyShareLink() {
+    if (!shareUrl) return
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard can be blocked (e.g. insecure context) — the link is still visible to copy manually.
+    }
+  }
 
   return (
     <div>
@@ -743,6 +744,108 @@ export function ProfilePage() {
             </div>
 
             <aside className="flex flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
+              <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 ring-1 ring-inset ring-primary/10">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    <Icon name="globe-outline" style={{ fontSize: 17 }} />
+                  </span>
+                  <h2 className="flex-1 text-base font-semibold text-foreground">Portfolio website</h2>
+                  {savedUsername && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-medium text-primary">
+                      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                      Live
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  A shareable, read-only portfolio page generated from your profile — send the link to
+                  recruiters or add it to your résumé.
+                </p>
+
+                {/* Live preview — the real public page rendered small and non-interactive.
+                    Scaled from a 1280px design width so it reads as a true thumbnail; the
+                    whole thing is a link to open the portfolio full-size in a new tab. */}
+                {shareUrl && (
+                  <a
+                    href={shareUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="group relative mt-4 block h-40 w-full overflow-hidden rounded-xl border border-border bg-slate-900"
+                    aria-label="Open portfolio preview in a new tab"
+                  >
+                    <iframe
+                      src={shareUrl}
+                      title="Portfolio preview"
+                      loading="lazy"
+                      tabIndex={-1}
+                      aria-hidden
+                      className="pointer-events-none origin-top-left border-0"
+                      style={{ width: 1280, height: 860, transform: 'scale(0.2125)' }}
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-background/0 opacity-0 transition duration-200 group-hover:bg-background/40 group-hover:opacity-100">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-background/95 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm">
+                        <Icon name="open-outline" style={{ fontSize: 14 }} /> Open portfolio
+                      </span>
+                    </span>
+                  </a>
+                )}
+
+                <div className="mt-4 flex flex-col gap-1.5">
+                  <Label htmlFor="pf-username">Username</Label>
+                  <div className="flex h-9 items-center rounded-md border border-input focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+                    <span className="select-none pl-3 pr-0.5 text-sm text-muted-foreground">/u/</span>
+                    <input
+                      id="pf-username"
+                      value={username}
+                      placeholder="jane-doe"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setUsername(e.target.value)
+                        setSaved(false)
+                      }}
+                      className="h-full w-full rounded-md bg-transparent pr-3 text-sm text-foreground outline-none"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">Lowercase letters, numbers, and hyphens.</p>
+                </div>
+
+                {shareUrl ? (
+                  <>
+                    <div className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+                      <Icon name="link-outline" style={{ fontSize: 15, color: 'var(--muted-foreground)' }} />
+                      <span className="flex-1 truncate text-sm text-foreground">
+                        {shareUrl.replace(/^https?:\/\//, '')}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <Button type="button" variant="outline" className="flex-1" onClick={handleCopyShareLink}>
+                        <Icon name={copied ? 'checkmark-outline' : 'copy-outline'} />
+                        {copied ? 'Copied' : 'Copy link'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => window.open(shareUrl, '_blank', 'noopener,noreferrer')}
+                      >
+                        <Icon name="open-outline" /> Open
+                      </Button>
+                    </div>
+                    {usernameDirty && (
+                      <p className="mt-2 text-xs text-amber-600">Save changes to update your public link.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    {username.trim()
+                      ? 'Save changes to activate your public link.'
+                      : 'Pick a username and save to get your shareable link.'}
+                  </p>
+                )}
+              </div>
+
               <div className="rounded-2xl border border-border bg-card p-6">
                 <div className="flex items-center gap-4">
                   <ScoreRing score={completeness} size={72} strokeWidth={6} />
@@ -816,16 +919,16 @@ export function ProfilePage() {
                 >
                   <Icon name="document-text-outline" /> {hasCv ? 'Manage CV' : 'Upload CV'}
                 </Link>
-                {cvExportError && <p className="mt-2 text-xs text-destructive">{cvExportError}</p>}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={generatingCv}
-                  onClick={handleGenerateCv}
-                  className="mt-4 w-full"
-                >
-                  {generatingCv ? 'Generating…' : 'Generate CV (PDF)'}
-                </Button>
+                {/* When there's no downloadable CV file on record, offer to generate one
+                    from the structured profile data (on-screen CV with print / download). */}
+                {!profile.cvFileUrl && (
+                  <Link
+                    to="/cv/generated"
+                    className={cn(buttonVariants({ variant: 'outline' }), 'mt-4 w-full')}
+                  >
+                    <Icon name="document-text-outline" style={{ fontSize: 16 }} /> Generate CV from profile
+                  </Link>
+                )}
               </div>
 
               <nav className="hidden rounded-2xl border border-border bg-card p-4 lg:block">

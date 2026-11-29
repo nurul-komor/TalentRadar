@@ -506,6 +506,24 @@ a{color:inherit;text-decoration:none;}
 .reveal{opacity:0;transform:translateY(20px);transition:opacity .7s cubic-bezier(.3,.8,.3,1), transform .7s cubic-bezier(.3,.8,.3,1);}
 .reveal.in{opacity:1;transform:translateY(0);}
 
+/* Public profile page (/u/:username) entrance. A time-based CSS animation (not a
+   JS/rAF reveal) so content is never left stuck hidden in a backgrounded tab, and
+   it settles at the visible end state on its own. Disabled under reduced motion. */
+@keyframes ppFadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+.pp-reveal{animation:ppFadeUp .55s cubic-bezier(.3,.8,.3,1) both;}
+@media (prefers-reduced-motion:reduce){.pp-reveal{animation:none;}}
+
+/* The public profile is a standalone, always-dark page with its own slate palette.
+   The app's global *unlayered* element rules (h1/h2/h3 -> var(--fg); a -> inherit)
+   would otherwise beat Tailwind's layered text-* utilities here — and var(--fg)
+   flips with the viewer's theme, so headings could render near-invisible on the
+   dark surface. Pin the page's own colors in one scoped, equally-unlayered block. */
+.pp-page :is(h1,h2,h3){color:#e2e8f0;font-family:inherit;letter-spacing:-0.01em;}
+.pp-page a{color:inherit;transition:color .15s ease;}
+.pp-page a.pp-link:hover,.pp-page a.pp-link:focus-visible{color:#5eead4;}
+.pp-page a.pp-social{color:#94a3b8;}
+.pp-page a.pp-social:hover,.pp-page a.pp-social:focus-visible{color:#e2e8f0;}
+
 /* ---------- stats ---------- */
 .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--card-radius-md);overflow:hidden;}
 @media (max-width:760px){.stat-grid{grid-template-columns:repeat(2,1fr);}}
@@ -1934,8 +1952,12 @@ a.kpi:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shado
 .aj-link{color:var(--indigo);font-weight:600;text-decoration:none;}
 .aj-meta svg{font-size:14px;}
 .aj-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.aj-danger{color:#E5484D;}
+.aj-danger,.btn-ghost.aj-danger,.apple-ui .btn-ghost.aj-danger{color:#E5484D;}
 .aj-danger:hover{border-color:#E5484D;}
+
+/* Destructive solid CTA — reserved for confirmed delete actions. */
+.btn-danger{background:var(--destructive);color:#fff;border-color:transparent;box-shadow:0 10px 24px -12px rgba(229,72,77,.6);}
+.btn-danger:hover:not(:disabled){filter:brightness(.95);}
 
 /* ============================================================
    Job Tracking (/applications)
@@ -2017,6 +2039,12 @@ a.kpi:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shado
 .jt-table td{padding:12px 16px;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--fg-2);vertical-align:middle;}
 .jt-table tr:last-child td{border-bottom:none;}
 .jt-table tr:hover td{background:var(--bg-2);}
+.jt-table tr.is-selected td{background:var(--surface-2);}
+
+/* Bulk-action bar — appears above the table when rows are selected. */
+.jt-bulkbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);animation:jtPop .18s ease;}
+.jt-bulkbar-count{font-size:13.5px;color:var(--fg-2);}
+.jt-bulkbar-count b{color:var(--fg);}
 .jt-cell-co{display:flex;align-items:center;gap:10px;max-width:260px;}
 .jt-cell-co b{font-size:13.5px;color:var(--fg);}
 .jt-cell-co small{color:var(--muted-text);font-size:12.5px;}
@@ -2265,4 +2293,22 @@ a.kpi:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shado
   .lp-jobcard:hover::after{animation:none;}
   .hero-aurora{opacity:.3;}
   .app-sidebar-switch-thumb{transition:none;}
+}
+
+/* --- Generated CV print setup --- */
+/* Page margins for the browser's print / save-as-PDF of the generated CV.
+   `@page` can't be expressed as a Tailwind utility, so it lives here; everything
+   else on that page uses `print:` variants. */
+@media print{
+  @page{margin:14mm;}
+  html,body{background:#fff;}
+}
+
+/* --- Confirm dialog --- */
+@keyframes confirmOverlayIn{from{opacity:0;}to{opacity:1;}}
+@keyframes confirmPanelIn{from{opacity:0;transform:translateY(8px) scale(.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+.confirm-overlay{animation:confirmOverlayIn .18s ease-out;}
+.confirm-panel{animation:confirmPanelIn .22s cubic-bezier(.16,1,.3,1);}
+@media (prefers-reduced-motion: reduce){
+  .confirm-overlay,.confirm-panel{animation:none;}
 }

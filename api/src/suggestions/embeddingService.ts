@@ -32,19 +32,29 @@ export interface EmbedJobsResult {
 export async function embedJobs(
   db: Db,
   embedder: Embedder,
-  options: { force?: boolean; limit?: number } = {}
+  options: { force?: boolean; limit?: number; includeFailed?: boolean } = {}
 ): Promise<EmbedJobsResult> {
-  const { force = false, limit } = options
+  const { force = false, limit, includeFailed = false } = options
   const jobs = db.collection<Job>('jobs')
 
   const query: Record<string, unknown> = {
     status: { $in: SUGGESTIBLE_JOB_STATUSES },
     sourceId: { $nin: UNSCORED_JOB_SOURCE_IDS },
   }
-  // Lazy top-up (non-force) only needs jobs that have never been embedded. Restricting the
-  // query to those keeps the common GET /suggestions path from loading the whole feed every
-  // call; a full re-embed to catch changed descriptions is the (force) reindex endpoint's job.
-  if (!force) query.embeddingHash = null
+  // Candidate selection:
+  // - force: every eligible job (re-embed even already-embedded ones), e.g. after a model change.
+  // - includeFailed (the admin "Embed missing" button): every job without a stored vector —
+  //   both never-attempted AND previously tombstoned failures — matched on the embedding field,
+  //   not the hash, so a transient failure window can actually be recovered.
+  // - default (the lazy GET /suggestions top-up): only never-attempted jobs (embeddingHash null),
+  //   so a permanently-failing job isn't re-tried on every request.
+  if (force) {
+    // no extra filter — all eligible jobs
+  } else if (includeFailed) {
+    query.embedding = { $not: { $type: 'array' } }
+  } else {
+    query.embeddingHash = null
+  }
 
   // Never load the stored embedding arrays (1536 floats each) — we only need the source fields
   // to recompute the text + hash, so projecting them out keeps this scan light.
@@ -62,7 +72,9 @@ export async function embedJobs(
     const hash = hashText(`${embedder.model}:${text}`)
     // embeddingHash is only ever set together with a stored embedding, so a matching hash means
     // this job is already embedded with the current text — no need to read the vector back.
-    if (!force && job.embeddingHash === hash) {
+    // includeFailed intentionally bypasses this: a tombstoned job carries a matching hash with a
+    // NULL embedding, so skipping on hash would make failures permanently unrecoverable.
+    if (!force && !includeFailed && job.embeddingHash === hash) {
       skipped += 1
       continue
     }

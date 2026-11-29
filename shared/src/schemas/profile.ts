@@ -97,9 +97,26 @@ export function isResumeEmpty(resume: Resume): boolean {
   )
 }
 
+// Public handle used for the shareable profile URL (/u/:username). Normalized to a
+// lowercase slug so the stored value and the URL always match. Kept deliberately
+// narrow (letters/numbers/hyphens) so it is safe in a path segment.
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, 'Username must be at least 3 characters')
+  .max(30, 'Username must be at most 30 characters')
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/,
+    'Use lowercase letters, numbers, and hyphens (no leading/trailing hyphen)'
+  )
+
 export const ProfileSchema = z.object({
   _id: z.string().optional(),
   email: z.string().email(),
+  // Optional public handle powering the shareable /u/:username page. Nullable because
+  // existing profiles won't have one until the user sets it.
+  username: z.string().nullable().optional(),
   eligibility: EligibilitySchema,
   preferences: ProfilePreferencesSchema,
   cvText: z.string().nullable().default(null),
@@ -119,18 +136,36 @@ export const ProfileSchema = z.object({
   resumeEmbeddingHash: z.string().nullable().optional(),
   resumeEmbeddedAt: z.string().nullable().optional(),
   onboardingCompletedAt: z.string().nullable().default(null),
+  // Last time an authenticated request was made for this account, refreshed (throttled)
+  // by the activity-tracking middleware. Optional/nullable so pre-existing profiles and
+  // accounts that haven't made a request since this shipped simply have no value yet.
+  lastActiveAt: z.string().nullable().optional(),
+  // When true, the user has unsubscribed from the "new jobs just added" email (via the
+  // one-click link in the email footer). Absent/false means subscribed.
+  emailOptOut: z.boolean().nullable().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 })
 
 export const ProfileUpdateSchema = z
   .object({
+    // `null` clears the handle; a string is validated/normalized to the slug form.
+    username: UsernameSchema.nullable(),
     eligibility: EligibilitySchema,
     preferences: ProfilePreferencesSchema,
     resume: ResumeSchema,
     onboardingCompletedAt: z.string().nullable(),
   })
   .partial()
+
+// Shape returned by the unauthenticated GET /public/profile/:username endpoint.
+// Mirrors the owner's profile but limited to what the shareable page renders.
+export const PublicProfileSchema = z.object({
+  username: z.string(),
+  email: z.string().email(),
+  resume: ResumeSchema,
+  cvFileUrl: z.string().nullable().optional(),
+})
 
 export type Eligibility = z.infer<typeof EligibilitySchema>
 export type ProfilePreferences = z.infer<typeof ProfilePreferencesSchema>
@@ -142,3 +177,4 @@ export type ResumeLocation = z.infer<typeof ResumeLocationSchema>
 export type Resume = z.infer<typeof ResumeSchema>
 export type Profile = z.infer<typeof ProfileSchema>
 export type ProfileUpdate = z.infer<typeof ProfileUpdateSchema>
+export type PublicProfile = z.infer<typeof PublicProfileSchema>

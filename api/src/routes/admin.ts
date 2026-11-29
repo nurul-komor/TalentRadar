@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { ObjectId, type Db } from 'mongodb'
 import type { Job } from '@job-hunter/shared'
-import { AiSettingsUpdateSchema } from '@job-hunter/shared'
+import { AiSettingsUpdateSchema, UNSCORED_JOB_SOURCE_IDS } from '@job-hunter/shared'
 import { createRequireAuth, type AuthVariables } from '../middleware/auth.js'
 import { createRequireAdmin } from '../middleware/admin.js'
 import { createAuthToken } from '../lib/jwt.js'
@@ -10,6 +10,45 @@ import { updateAiSettings } from '../settings/settingsService.js'
 import { embedJobs } from '../suggestions/embeddingService.js'
 import { SUGGESTIBLE_JOB_STATUSES, isVectorSearchUnavailable } from '../suggestions/vectorSearch.js'
 import { createCloudinaryFileManager } from '../profile/cloudinaryStorage.js'
+import { isAdmin } from '../lib/admins.js'
+import { notifyNewJobs, getEmailStatus } from '../notifications/newJobsEmail.js'
+
+// Hard-delete a profile and cascade-remove everything it owns. Caller is responsible for the
+// guards (self / admin / existence); this just does the teardown. CV files in Cloudinary are
+// removed best-effort so storage can never block the account deletion.
+async function deleteProfileCascade(db: Db, targetId: string, cvFilePublicId?: string | null) {
+  // Collect the user's job ids first so we can clean up the owner-less run/approval records
+  // (keyed by jobId, not profileId) that belong to this account.
+  const apps = await db
+    .collection('applications')
+    .find({ profileId: targetId }, { projection: { jobId: 1 } })
+    .toArray()
+  const jobIds = [...new Set(apps.map((a) => a.jobId).filter(Boolean))]
+
+  await db.collection('profiles').deleteOne({ _id: new ObjectId(targetId) })
+
+  await Promise.all([
+    db.collection('applications').deleteMany({ profileId: targetId }),
+    db.collection('materials').deleteMany({ profileId: targetId }),
+    db.collection('savedMaterials').deleteMany({ profileId: targetId }),
+    db.collection('userJobs').deleteMany({ profileId: targetId }),
+    jobIds.length
+      ? db.collection('automationRuns').deleteMany({ jobId: { $in: jobIds } })
+      : Promise.resolve(),
+    jobIds.length
+      ? db.collection('approvals').deleteMany({ jobId: { $in: jobIds } })
+      : Promise.resolve(),
+  ])
+
+  if (cvFilePublicId) {
+    try {
+      const manager = createCloudinaryFileManager(process.env)
+      if (manager) await manager.remove(cvFilePublicId)
+    } catch (reason) {
+      console.error('failed to remove CV file for deleted user', reason)
+    }
+  }
+}
 
 export function createAdminRoutes(db: Db, jwtSecret: string, aiRuntime: AiRuntime) {
   const adminRoutes = new Hono<{ Variables: AuthVariables }>()
@@ -40,6 +79,67 @@ export function createAdminRoutes(db: Db, jwtSecret: string, aiRuntime: AiRuntim
     return c.json({ token, email: target.email })
   })
 
+  // Permanently delete a user account and cascade-remove everything they own. Guards:
+  // an admin can't delete themselves, and admins can't be deleted through this flow (the
+  // allowlist is the single source of truth for who holds admin — edit lib/admins.ts to
+  // revoke). CV files in Cloudinary are removed best-effort (storage never blocks the delete).
+  adminRoutes.delete('/users/:id', async (c) => {
+    const targetId = c.req.param('id')
+    if (!ObjectId.isValid(targetId)) return c.json({ error: 'invalid id' }, 400)
+    if (targetId === c.get('profileId')) return c.json({ error: 'cannot delete yourself' }, 400)
+
+    const target = await db
+      .collection('profiles')
+      .findOne(
+        { _id: new ObjectId(targetId) },
+        { projection: { email: 1, cvFilePublicId: 1 } }
+      )
+    if (!target) return c.json({ error: 'user not found' }, 404)
+    if (isAdmin(target.email)) return c.json({ error: 'cannot delete an admin account' }, 403)
+
+    await deleteProfileCascade(db, targetId, target.cvFilePublicId)
+    return c.body(null, 204)
+  })
+
+  // Bulk variant of the delete above. Takes { ids: string[] } and deletes each with the same
+  // guards, skipping (rather than failing the whole request) any id that is invalid, missing,
+  // the caller themselves, or an admin. Returns what was deleted and what was skipped + why.
+  adminRoutes.post('/users/bulk-delete', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { ids?: unknown } | null
+    const ids = Array.isArray(body?.ids) ? body!.ids.filter((v): v is string => typeof v === 'string') : null
+    if (!ids || ids.length === 0) return c.json({ error: 'ids required' }, 400)
+
+    const adminId = c.get('profileId')
+    const deleted: string[] = []
+    const skipped: Array<{ id: string; reason: string }> = []
+
+    for (const id of [...new Set(ids)]) {
+      if (!ObjectId.isValid(id)) {
+        skipped.push({ id, reason: 'invalid id' })
+        continue
+      }
+      if (id === adminId) {
+        skipped.push({ id, reason: 'cannot delete yourself' })
+        continue
+      }
+      const target = await db
+        .collection('profiles')
+        .findOne({ _id: new ObjectId(id) }, { projection: { email: 1, cvFilePublicId: 1 } })
+      if (!target) {
+        skipped.push({ id, reason: 'user not found' })
+        continue
+      }
+      if (isAdmin(target.email)) {
+        skipped.push({ id, reason: 'cannot delete an admin account' })
+        continue
+      }
+      await deleteProfileCascade(db, id, target.cvFilePublicId)
+      deleted.push(id)
+    }
+
+    return c.json({ deleted, skipped })
+  })
+
   adminRoutes.get('/discovery/status', async (c) => {
     const jobs = db.collection('jobs')
     const [totalJobs, mostRecent] = await Promise.all([
@@ -47,6 +147,21 @@ export function createAdminRoutes(db: Db, jwtSecret: string, aiRuntime: AiRuntim
       jobs.find({}, { projection: { discoveredAt: 1 } }).sort({ discoveredAt: -1 }).limit(1).next(),
     ])
     return c.json({ totalJobs, mostRecentDiscoveredAt: mostRecent?.discoveredAt ?? null })
+  })
+
+  // --- Email notifications --------------------------------------------------------------
+
+  // Config + recipient snapshot for the admin email page.
+  adminRoutes.get('/notifications/email-status', async (c) => c.json(await getEmailStatus(db)))
+
+  // Manually trigger the "new jobs just added" email. mode "test" sends one dry-run preview to
+  // MAIL_TEST_RECIPIENT; mode "all" force-sends to every subscribed user now (bypassing the
+  // once-per-day throttle, since this is an explicit admin action). Respects opt-outs either way.
+  adminRoutes.post('/notifications/send-new-jobs', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { mode?: unknown } | null
+    const mode = body?.mode === 'all' ? 'all' : 'test'
+    const result = await notifyNewJobs(db, 0, { force: true, dryRun: mode === 'test' })
+    return c.json({ mode, ...result })
   })
 
   // --- AI credentials -------------------------------------------------------------------
@@ -101,10 +216,18 @@ export function createAdminRoutes(db: Db, jwtSecret: string, aiRuntime: AiRuntim
   adminRoutes.get('/vectors/status', async (c) => {
     const jobs = db.collection<Job>('jobs')
     const suggestible = { status: { $in: SUGGESTIBLE_JOB_STATUSES } }
-    const [total, embedded, pending] = await Promise.all([
+    // "unembedded" is the actionable number — suggestible jobs that CAN be embedded but aren't.
+    // Jobs from unscored sources (e.g. teletalk-govt) are intentionally never embedded, so they
+    // are reported separately as "excluded" rather than inflating the unembedded count.
+    const embeddable = { ...suggestible, sourceId: { $nin: UNSCORED_JOB_SOURCE_IDS } }
+    const [total, embedded, pending, excluded, unembedded] = await Promise.all([
       jobs.countDocuments(suggestible),
       jobs.countDocuments({ ...suggestible, embedding: { $type: 'array' } }),
-      jobs.countDocuments({ ...suggestible, embeddingHash: null }),
+      // pending must exclude unscored sources too — those jobs have no embedding hash and are
+      // never embedded by design, so counting them would show a permanent phantom backlog.
+      jobs.countDocuments({ ...embeddable, embeddingHash: null }),
+      jobs.countDocuments({ ...suggestible, sourceId: { $in: UNSCORED_JOB_SOURCE_IDS } }),
+      jobs.countDocuments({ ...embeddable, embedding: { $not: { $type: 'array' } } }),
     ])
     return c.json({
       mode: aiRuntime.settings.embeddingMode,
@@ -112,18 +235,41 @@ export function createAdminRoutes(db: Db, jwtSecret: string, aiRuntime: AiRuntim
       dimensions: aiRuntime.embedder?.dimensions ?? aiRuntime.settings.embeddingDimensions,
       embedderReady: aiRuntime.embedder !== null,
       vectorSearch: isVectorSearchUnavailable() ? 'in-memory-fallback' : 'atlas-or-untried',
-      counts: { total, embedded, pending, unembedded: total - embedded },
+      counts: { total, embedded, pending, unembedded, excluded },
     })
   })
 
-  // Re-embed suggestible jobs. force=true re-embeds everything (e.g. after a model/dimension
-  // change); otherwise only missing ones. Returns the embed run summary.
+  // Re-embed suggestible jobs, ONE bounded batch per call. The dashboard calls this repeatedly
+  // until `remaining` reaches 0. Embedding is deliberately chunked so a single request never
+  // runs the in-process ONNX model over the whole feed at once (which exhausted memory and
+  // crashed the server). `includeFailed` means a batch also retries previously-tombstoned jobs.
+  //   ?reset=true  -> clear every eligible job's vector first (used by "Full reindex"), then the
+  //                   normal batched loop re-embeds them all exactly once.
+  //   ?limit=N     -> jobs to embed this batch (default 50, capped at 200).
   adminRoutes.post('/vectors/reindex', async (c) => {
     const embedder = aiRuntime.embedder
     if (!embedder) return c.json({ error: 'embedder not configured' }, 503)
-    const force = c.req.query('force') === 'true'
-    const result = await embedJobs(db, embedder, { force })
-    return c.json(result)
+    const jobs = db.collection<Job>('jobs')
+    const embeddable = {
+      status: { $in: SUGGESTIBLE_JOB_STATUSES },
+      sourceId: { $nin: UNSCORED_JOB_SOURCE_IDS },
+    }
+
+    if (c.req.query('reset') === 'true') {
+      const res = await jobs.updateMany(embeddable, {
+        $set: { embedding: null, embeddingModel: null, embeddingHash: null, embeddedAt: null },
+      })
+      return c.json({ reset: res.modifiedCount })
+    }
+
+    const limitParam = Number.parseInt(c.req.query('limit') ?? '', 10)
+    const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : 50
+    const result = await embedJobs(db, embedder, { limit, includeFailed: true })
+    const remaining = await jobs.countDocuments({
+      ...embeddable,
+      embedding: { $not: { $type: 'array' } },
+    })
+    return c.json({ ...result, remaining })
   })
 
   // Paginated list of suggestible jobs with their embedding status, for manual inspection.

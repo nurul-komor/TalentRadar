@@ -19,7 +19,7 @@ interface VectorStatus {
   dimensions: number | null
   embedderReady: boolean
   vectorSearch: string
-  counts: { total: number; embedded: number; pending: number; unembedded: number }
+  counts: { total: number; embedded: number; pending: number; unembedded: number; excluded: number }
 }
 
 // Initials for the recent-signups avatars, mirroring the dashboard's avatar chips.
@@ -237,6 +237,7 @@ export function AdminOverviewPage() {
                     segments={[
                       { value: counts?.embedded ?? 0, color: 'var(--indigo)' },
                       { value: counts?.unembedded ?? 0, color: 'var(--line-strong)' },
+                      { value: counts?.excluded ?? 0, color: 'var(--muted-text)' },
                     ]}
                   />
                   <div className="propbar-legend">
@@ -252,6 +253,12 @@ export function AdminOverviewPage() {
                       <span>
                         <i style={{ background: 'var(--muted-text)' }} />
                         {counts?.pending} pending
+                      </span>
+                    )}
+                    {(counts?.excluded ?? 0) > 0 && (
+                      <span title="Jobs from unscored sources (e.g. government) are intentionally never embedded.">
+                        <i style={{ background: 'var(--muted-text)' }} />
+                        {counts?.excluded} excluded
                       </span>
                     )}
                   </div>

@@ -38,6 +38,7 @@ const SIDEBAR_LINKS: NavItem[] = [
 const ADMIN_LINKS: NavItem[] = [
   { to: '/admin', label: 'Overview', icon: 'grid-outline', end: true },
   { to: '/admin/users', label: 'Users', icon: 'people-outline' },
+  { to: '/admin/email', label: 'Email', icon: 'mail-outline' },
   { to: '/sync', label: 'Job Sync', icon: 'refresh-outline' },
   { to: '/settings', label: 'AI Settings', icon: 'settings-outline' },
 ]

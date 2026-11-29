@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import { Hono } from 'hono'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import type { Db, MongoClient } from 'mongodb'
-import type { Job, PublicJobsSummary } from '@job-hunter/shared'
+import type { Job, PublicJobsSummary, PublicProfile } from '@job-hunter/shared'
+import { emptyResume } from '@job-hunter/shared'
 import { connectMongo } from '../src/db'
 import { createPublicRoutes } from '../src/routes/public'
 
@@ -116,6 +117,48 @@ describe('public routes', () => {
     expect(body.featuredJobs).toHaveLength(8)
     expect(body.featuredJobs.every((job) => job.sourceId === 'remoteok')).toBe(true)
     expect(body.featuredJobs[0].title).toBe('Engineer')
+  })
+
+  it('returns a public profile by username, case-insensitively', async () => {
+    await db.collection('profiles').insertOne({
+      email: 'jane@example.com',
+      username: 'jane-doe',
+      resume: { ...emptyResume(), fullName: 'Jane Doe', headline: 'Engineer' },
+      cvFileUrl: 'https://cdn.example.com/cv.pdf',
+    })
+
+    const res = await app.request('/public/profile/JANE-DOE')
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as PublicProfile
+    expect(body.username).toBe('jane-doe')
+    expect(body.email).toBe('jane@example.com')
+    expect(body.resume.fullName).toBe('Jane Doe')
+    expect(body.cvFileUrl).toBe('https://cdn.example.com/cv.pdf')
+  })
+
+  it('returns 404 for an unknown username', async () => {
+    const res = await app.request('/public/profile/nobody')
+    expect(res.status).toBe(404)
+  })
+
+  it('does not leak sensitive profile fields', async () => {
+    await db.collection('profiles').insertOne({
+      email: 'secret@example.com',
+      username: 'secret-user',
+      passwordHash: 'super-secret-hash',
+      cvText: 'internal parsed cv text',
+      resumeEmbedding: [0.1, 0.2, 0.3],
+      preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: null, locations: [] },
+      eligibility: { workAuthorization: 'unknown', countries: [] },
+      resume: emptyResume(),
+    })
+
+    const res = await app.request('/public/profile/secret-user')
+    const raw = JSON.stringify(await res.json())
+    expect(raw).not.toContain('super-secret-hash')
+    expect(raw).not.toContain('internal parsed cv text')
+    expect(raw).not.toContain('resumeEmbedding')
+    expect(raw).not.toContain('preferences')
   })
 
   it('does not leak internal-only fields on featured jobs', async () => {
