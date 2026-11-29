@@ -708,6 +708,36 @@ export function PublicProfilePage() {
           </main>
         </div>
       </div>
+
+      {/* Floating promo CTA — invites visitors to build their own portfolio.
+          Fixed bottom-right, above the cursor glow (z-30). Entrance reuses
+          .pp-reveal with a short delay so it settles in after the page content;
+          reduced-motion is covered by the global guard + .pp-reveal. */}
+      <Link
+        to="/register"
+        aria-label="Create your own portfolio with Hunter"
+        className="pp-reveal group fixed bottom-5 right-5 z-40 flex items-center gap-2.5 rounded-full border border-slate-700/80 bg-slate-800/90 py-2 pl-2.5 pr-3.5 text-sm font-medium text-slate-200 shadow-lg shadow-slate-950/40 backdrop-blur transition duration-200 [animation-delay:0.7s] hover:-translate-y-0.5 hover:border-teal-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300/50 sm:bottom-6 sm:right-6"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 ring-1 ring-slate-700/80">
+          <img src="/logo.png" alt="" className="h-4 w-4 object-contain" />
+        </span>
+        <span className="whitespace-nowrap">
+          Create your <span className="text-teal-300">own portfolio</span>
+        </span>
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-teal-300"
+        >
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </svg>
+      </Link>
     </div>
   )
 }
