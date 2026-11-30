@@ -37,9 +37,15 @@ export function createLocalEmbedder(model: string, dimensions: number): Embedder
 
   async function getExtractor(): Promise<FeatureExtractor> {
     if (!extractorPromise) {
-      extractorPromise = import('@huggingface/transformers').then(({ pipeline }) =>
-        pipeline('feature-extraction', model)
-      ) as Promise<FeatureExtractor>
+      extractorPromise = import('@huggingface/transformers').then(({ pipeline, env }) => {
+        // transformers.js defaults its on-disk model cache to
+        // ./node_modules/@huggingface/transformers/.cache, which is read-only on serverless
+        // hosts (Vercel/AWS Lambda) — the mkdir throws ENOENT and takes down the whole embed
+        // call. /tmp is the only writable path there, so redirect the cache (overridable via
+        // TRANSFORMERS_CACHE). Harmless locally, where /tmp is writable too.
+        env.cacheDir = process.env.TRANSFORMERS_CACHE || '/tmp/hf-transformers-cache'
+        return pipeline('feature-extraction', model)
+      }) as Promise<FeatureExtractor>
     }
     return extractorPromise
   }
