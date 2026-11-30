@@ -6,6 +6,7 @@ import { createApplication } from '../applications/applicationsService.js'
 import { generateMaterials } from '../materials/materialsService.js'
 import { USER_JOB_SOURCE_ID } from '../jobs/resolveJobForApply.js'
 import { ConflictError } from '../lib/errors.js'
+import { notifyPipelineSync } from '../notifications/pipelineSyncEmail.js'
 import type { JobRequirementsExtractor } from '../scoring/types.js'
 import type { MaterialsGenerator } from '../materials/types.js'
 
@@ -367,6 +368,20 @@ export async function runPipeline(
     })
   } catch {
     // ignore
+  }
+
+  // Best-effort "new jobs synced" email to the candidate when the ChatGPT sync brought in
+  // new jobs. Never fails the pipeline; honors Resend config + MAIL_DRY_RUN.
+  if (ingested > 0 && profile.email) {
+    try {
+      await notifyPipelineSync(profile.email, {
+        ingested,
+        qualifiedFound: result.qualifiedFound,
+        preparedCount: result.preparedCount,
+      })
+    } catch {
+      // ignore — notification must never break the sync
+    }
   }
 
   return result
