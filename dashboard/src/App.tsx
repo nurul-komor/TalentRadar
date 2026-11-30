@@ -68,13 +68,13 @@ export default function App() {
                   <Route path="/applications" element={<ApplicationsPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/cv" element={<CvPage />} />
-                  <Route path="/developer" element={<DeveloperPage />} />
                   {/* Admin dashboard, inside the shell so it keeps the sidebar. The
                       sidebar's User | Admin switch toggles between these and the user nav. */}
                   <Route element={<AdminRoute />}>
                     <Route path="/admin" element={<AdminOverviewPage />} />
                     <Route path="/admin/users" element={<AdminUsersPage />} />
                     <Route path="/admin/email" element={<AdminEmailPage />} />
+                    <Route path="/developer" element={<DeveloperPage />} />
                     <Route path="/settings" element={<SettingsPage />} />
                   </Route>
                 </Route>

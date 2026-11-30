@@ -2,13 +2,16 @@ import { Hono } from 'hono'
 import type { Db } from 'mongodb'
 import { CreateApiTokenRequestSchema } from '@job-hunter/shared'
 import { createRequireAuth, type AuthVariables } from '../middleware/auth.js'
+import { createRequireAdmin } from '../middleware/admin.js'
 import { createApiToken, listApiTokens, revokeApiToken } from '../devTokens/devTokensService.js'
 
-// Developer API token management. JWT-only on purpose: a developer token is scoped to the
-// pipeline endpoints and must not be able to mint or revoke tokens (least privilege).
+// Developer API token management. Admin-only (JWT + admin email) — the Developer page is
+// an admin surface. Tokens still can't be used to mint/revoke tokens or change the account
+// (that's enforced by the pipeline routes accepting them only for /pipeline).
 export function createDevTokenRoutes(db: Db, jwtSecret: string) {
   const routes = new Hono<{ Variables: AuthVariables }>()
   routes.use('*', createRequireAuth(jwtSecret))
+  routes.use('*', createRequireAdmin(db))
 
   routes.get('/', async (c) => {
     const tokens = await listApiTokens(db, c.get('profileId'))

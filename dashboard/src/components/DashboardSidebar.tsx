@@ -31,7 +31,6 @@ const SIDEBAR_LINKS: NavItem[] = [
   { to: '/applications', label: 'Applications', icon: 'clipboard-outline' },
   { to: '/profile', label: 'Profile', icon: 'person-outline' },
   { to: '/cv', label: 'Resume', icon: 'document-text-outline' },
-  { to: '/developer', label: 'Developer', icon: 'lock-closed-outline' },
 ]
 
 // Admin-mode nav. Shown in place of SIDEBAR_LINKS when an admin flips the
@@ -41,6 +40,7 @@ const ADMIN_LINKS: NavItem[] = [
   { to: '/admin/users', label: 'Users', icon: 'people-outline' },
   { to: '/admin/email', label: 'Email', icon: 'mail-outline' },
   { to: '/sync', label: 'Job Sync', icon: 'refresh-outline' },
+  { to: '/developer', label: 'Developer', icon: 'lock-closed-outline' },
   { to: '/settings', label: 'AI Settings', icon: 'settings-outline' },
 ]
 
