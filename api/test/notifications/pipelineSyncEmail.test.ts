@@ -8,7 +8,23 @@ function fakeMailer(): { mailer: ResendMailer; send: ReturnType<typeof vi.fn> } 
   return { mailer, send }
 }
 
-const SUMMARY = { ingested: 3, qualifiedFound: 2, preparedCount: 0 }
+const SUMMARY = {
+  ingested: 3,
+  qualifiedFound: 2,
+  preparedCount: 0,
+  jobs: [
+    {
+      id: 'abc123',
+      title: 'Senior Laravel Developer',
+      company: 'Acme Remote',
+      skills: ['PHP', 'Laravel', 'React'],
+      location: 'Remote',
+      salary: '$100,000 – $140,000',
+      score: 88,
+      classification: 'high',
+    },
+  ],
+}
 
 describe('notifyPipelineSync', () => {
   it('no-ops when Resend is not configured', async () => {
@@ -73,8 +89,22 @@ describe('notifyPipelineSync', () => {
     expect(r.reason).toMatch(/resend down/)
   })
 
-  it('renders a singular subject/body for one job', () => {
-    const html = renderPipelineSyncEmail({ ingested: 1, qualifiedFound: 0, preparedCount: 0 }, 'https://x/')
-    expect(html).toContain('New job synced')
+  it('renders a per-job digest: title, skills, location, salary, and a Tech Hunter link', () => {
+    const html = renderPipelineSyncEmail(SUMMARY, 'https://tech-job-hunter-ai.vercel.app/')
+    expect(html).toContain('Senior Laravel Developer')
+    expect(html).toContain('PHP · Laravel · React')
+    expect(html).toContain('Remote')
+    expect(html).toContain('$100,000 – $140,000')
+    // links to the job on Tech Hunter (/my-jobs/:id), with no double slash
+    expect(html).toContain('https://tech-job-hunter-ai.vercel.app/my-jobs/abc123')
+    expect(html).toContain('View on Tech Hunter')
+  })
+
+  it('renders a singular heading for one job', () => {
+    const html = renderPipelineSyncEmail(
+      { ingested: 1, qualifiedFound: 0, preparedCount: 0, jobs: [] },
+      'https://x/'
+    )
+    expect(html).toContain('1 new job synced')
   })
 })

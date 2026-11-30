@@ -88,7 +88,7 @@ async function ingestJobs(
   db: Db,
   profileId: string,
   jobs: ExternalJobIngest[]
-): Promise<{ ingested: number; duplicatesSkipped: number }> {
+): Promise<{ ingested: number; duplicatesSkipped: number; insertedIds: string[] }> {
   const collection = db.collection<UserJob>('userJobs')
   const existing = await collection.find({ profileId }).toArray()
   const seenUrls = new Set(existing.map((j) => normalizeUrl(j.url)).filter(Boolean) as string[])
@@ -96,6 +96,7 @@ async function ingestJobs(
 
   let ingested = 0
   let duplicatesSkipped = 0
+  const insertedIds: string[] = []
   const now = new Date().toISOString()
 
   for (const job of jobs) {
@@ -120,13 +121,14 @@ async function ingestJobs(
       createdAt: now,
       updatedAt: now,
     }
-    await collection.insertOne(doc)
+    const res = await collection.insertOne(doc)
+    insertedIds.push(String(res.insertedId))
     if (url) seenUrls.add(url)
     seenKeys.add(key)
     ingested += 1
   }
 
-  return { ingested, duplicatesSkipped }
+  return { ingested, duplicatesSkipped, insertedIds }
 }
 
 // Score every private job that lacks a current §5 score (or whose description changed),
@@ -221,10 +223,12 @@ export async function runPipeline(
   // --- Ingest (find, done externally by ChatGPT) ---
   let ingested = 0
   let duplicatesSkipped = 0
+  let insertedIds: string[] = []
   if (options.ingest && options.ingest.length > 0) {
     const r = await ingestJobs(db, profileId, options.ingest)
     ingested = r.ingested
     duplicatesSkipped = r.duplicatesSkipped
+    insertedIds = r.insertedIds
   }
 
   // --- Filter + Score ---
@@ -371,13 +375,31 @@ export async function runPipeline(
   }
 
   // Best-effort "new jobs synced" email to the candidate when the ChatGPT sync brought in
-  // new jobs. Never fails the pipeline; honors Resend config + MAIL_DRY_RUN.
-  if (ingested > 0 && profile.email) {
+  // new jobs — a short digest (title, skills, location, salary, Tech Hunter link) of the
+  // jobs just ingested. Never fails the pipeline; honors Resend config + MAIL_DRY_RUN.
+  if (ingested > 0 && profile.email && insertedIds.length > 0) {
     try {
+      const ingestedDocs = (await db
+        .collection('userJobs')
+        .find({ profileId, _id: { $in: insertedIds.map((id) => new ObjectId(id)) } })
+        .toArray()) as unknown as Array<UserJob & { _id: ObjectId }>
+      const digest = ingestedDocs
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .map((j) => ({
+          id: String(j._id),
+          title: j.title,
+          company: j.company,
+          skills: (j.extractedRequirements?.requiredSkills ?? []).slice(0, 10),
+          location: j.location,
+          salary: formatSalary(j.salaryMin, j.salaryMax),
+          score: j.score ?? null,
+          classification: j.classification ?? null,
+        }))
       await notifyPipelineSync(profile.email, {
         ingested,
         qualifiedFound: result.qualifiedFound,
         preparedCount: result.preparedCount,
+        jobs: digest,
       })
     } catch {
       // ignore — notification must never break the sync
@@ -385,4 +407,12 @@ export async function runPipeline(
   }
 
   return result
+}
+
+// USD salary range → short display string, or null when undisclosed.
+function formatSalary(min: number | null, max: number | null): string | null {
+  if (min != null && max != null) return `$${min.toLocaleString()} – $${max.toLocaleString()}`
+  if (min != null) return `From $${min.toLocaleString()}`
+  if (max != null) return `Up to $${max.toLocaleString()}`
+  return null
 }
