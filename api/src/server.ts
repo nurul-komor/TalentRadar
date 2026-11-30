@@ -9,6 +9,7 @@ import { ensureApplicationIndexes } from './applications/applicationsService.js'
 import { ensureAutomationRunIndexes } from './applications/automationRunsService.js'
 import { ensureJobTrackingIndexes } from './jobTracking/jobTrackingService.js'
 import { ensureProfileIndexes } from './profile/profileService.js'
+import { ensureApiTokenIndexes } from './devTokens/devTokensService.js'
 import { createAiRuntime } from './ai/aiRuntime.js'
 import { ensureVectorIndexes } from './suggestions/vectorSearch.js'
 
@@ -28,6 +29,7 @@ async function main() {
   await ensureAutomationRunIndexes(db)
   await ensureJobTrackingIndexes(db)
   await ensureProfileIndexes(db)
+  await ensureApiTokenIndexes(db)
 
   // The AI runtime builds the active LLM provider + embedder from DB settings merged over
   // env; it can be hot-reloaded from the admin settings page, so AI routes mount regardless

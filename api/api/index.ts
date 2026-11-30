@@ -5,6 +5,7 @@ import { ensureJobIndexes } from '../src/discovery/discoveryService.js'
 import { ensureMaterialsIndexes } from '../src/materials/materialsService.js'
 import { ensureApplicationIndexes } from '../src/applications/applicationsService.js'
 import { ensureAutomationRunIndexes } from '../src/applications/automationRunsService.js'
+import { ensureApiTokenIndexes } from '../src/devTokens/devTokensService.js'
 import { createAiRuntime } from '../src/ai/aiRuntime.js'
 
 // Fluid Compute reuses warm instances across invocations, so the Mongo
@@ -25,6 +26,7 @@ async function buildApp() {
   await ensureMaterialsIndexes(db)
   await ensureApplicationIndexes(db)
   await ensureAutomationRunIndexes(db)
+  await ensureApiTokenIndexes(db)
 
   // The AI runtime builds the active LLM provider + embedder from DB settings merged over env
   // and is hot-reloadable from the admin settings page; AI routes (and /admin/settings/ai) read

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId, type Db } from 'mongodb'
 import type { Profile } from '@job-hunter/shared'
 import { PipelineIngestRequestSchema, PipelineRunRequestSchema } from '@job-hunter/shared'
-import { createRequireAuth, type AuthVariables } from '../middleware/auth.js'
+import { createRequireAuthOrApiToken, type AuthVariables } from '../middleware/auth.js'
 import { runPipeline, type PipelineDeps } from '../pipeline/pipelineService.js'
 import type { JobRequirementsExtractor } from '../scoring/types.js'
 import type { MaterialsGenerator } from '../materials/types.js'
@@ -27,7 +27,8 @@ function resolveDeps(deps: PipelineRouteDeps): PipelineDeps {
 // (§5), and prepares the qualified ones. Nothing is ever submitted here.
 export function createPipelineRoutes(db: Db, jwtSecret: string, deps: PipelineRouteDeps) {
   const pipelineRoutes = new Hono<{ Variables: AuthVariables }>()
-  pipelineRoutes.use('*', createRequireAuth(jwtSecret))
+  // Accept a login JWT or a long-lived developer token (the ChatGPT scheduler uses the latter).
+  pipelineRoutes.use('*', createRequireAuthOrApiToken(db, jwtSecret))
 
   async function loadProfile(profileId: string): Promise<Profile | null> {
     return (await db.collection('profiles').findOne({ _id: new ObjectId(profileId) })) as Profile | null

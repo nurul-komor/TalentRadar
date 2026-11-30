@@ -88,11 +88,12 @@ Body (all optional): `{ "dailyTarget": 10, "generateMaterials": true }`.
 Scheduling a prompt does **not** grant ChatGPT access to your site — you must give it a
 credential. Two options:
 
-1. **Log in and reuse the JWT** (simplest): `POST /auth/login` with your email/password
-   returns a 7-day token. Store it in the ChatGPT action's auth config as a Bearer token.
-   Re-issue weekly.
-2. **Long-lived token** (optional future hardening): mint a dedicated API token for the
-   agent so you don't paste your login JWT. Not implemented yet — see Known limitations.
+1. **Developer token (recommended):** open the dashboard → **Developer** page → create a
+   token. It's long-lived (no weekly refresh) and scoped to the pipeline endpoints only
+   (it can't change your account or mint more tokens). Paste it into the curl's
+   `Authorization: Bearer trk_…`. Revoke it anytime from the same page.
+2. **Login JWT (fallback):** `POST /auth/login` returns a 7-day token you can use the same
+   way — but you'll re-issue it weekly.
 
 ### Example
 
@@ -124,6 +125,7 @@ performed by the scheduler.
 - **ChatGPT must do the web crawling** (respecting each site's ToS / robots.txt / anti-bot
   controls). The server trusts the pushed data; it de-duplicates and scores but does not
   itself fetch LinkedIn/Wellfound.
-- No dedicated long-lived agent token yet — reuse the login JWT (7-day TTL).
+- Use a **Developer token** (dashboard → Developer) for the agent — long-lived and
+  pipeline-scoped — instead of the 7-day login JWT.
 - Scoring extraction and materials generation are budget-capped; past the daily cap, extra
   jobs are ingested/scored-deferred and materials deferred (the application is still created).

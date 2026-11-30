@@ -31,6 +31,7 @@ const SIDEBAR_LINKS: NavItem[] = [
   { to: '/applications', label: 'Applications', icon: 'clipboard-outline' },
   { to: '/profile', label: 'Profile', icon: 'person-outline' },
   { to: '/cv', label: 'Resume', icon: 'document-text-outline' },
+  { to: '/developer', label: 'Developer', icon: 'lock-closed-outline' },
 ]
 
 // Admin-mode nav. Shown in place of SIDEBAR_LINKS when an admin flips the

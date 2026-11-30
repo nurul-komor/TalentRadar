@@ -32,6 +32,7 @@ import { AdminOverviewPage } from './pages/admin/AdminOverview'
 import { AdminUsersPage } from './pages/admin/AdminUsers'
 import { AdminEmailPage } from './pages/admin/AdminEmail'
 import { SettingsPage } from './pages/Settings'
+import { DeveloperPage } from './pages/Developer'
 
 export default function App() {
   return (
@@ -67,6 +68,7 @@ export default function App() {
                   <Route path="/applications" element={<ApplicationsPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/cv" element={<CvPage />} />
+                  <Route path="/developer" element={<DeveloperPage />} />
                   {/* Admin dashboard, inside the shell so it keeps the sidebar. The
                       sidebar's User | Admin switch toggles between these and the user nav. */}
                   <Route element={<AdminRoute />}>
