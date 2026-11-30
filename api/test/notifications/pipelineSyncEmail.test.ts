@@ -17,12 +17,11 @@ describe('notifyPipelineSync', () => {
     expect(r.reason).toMatch(/not configured/i)
   })
 
-  it('always sends to MAIL_TEST_RECIPIENT regardless of MAIL_DRY_RUN', async () => {
+  it('MAIL_DRY_RUN=true sends to the test/notify inbox, not the candidate', async () => {
     const { mailer, send } = fakeMailer()
     const r = await notifyPipelineSync('candidate@example.com', SUMMARY, {
       mailer,
-      // Even with dry-run OFF, the fixed notify inbox (MAIL_TEST_RECIPIENT) wins.
-      env: { MAIL_DRY_RUN: 'false', MAIL_TEST_RECIPIENT: 'notify@example.com' } as NodeJS.ProcessEnv,
+      env: { MAIL_DRY_RUN: 'true', MAIL_TEST_RECIPIENT: 'notify@example.com' } as NodeJS.ProcessEnv,
     })
     expect(r.sent).toBe(true)
     const email = send.mock.calls[0][0]
@@ -31,22 +30,36 @@ describe('notifyPipelineSync', () => {
     expect(email.html).toContain('tech-job-hunter-ai.vercel.app')
   })
 
-  it('PIPELINE_NOTIFY_EMAIL overrides the test recipient', async () => {
+  it('MAIL_DRY_RUN=false sends to the candidate profile email', async () => {
     const { mailer, send } = fakeMailer()
     await notifyPipelineSync('candidate@example.com', SUMMARY, {
       mailer,
-      env: { PIPELINE_NOTIFY_EMAIL: 'me@example.com', MAIL_TEST_RECIPIENT: 'notify@example.com' } as NodeJS.ProcessEnv,
+      env: { MAIL_DRY_RUN: 'false', MAIL_TEST_RECIPIENT: 'notify@example.com' } as NodeJS.ProcessEnv,
+    })
+    expect(send.mock.calls[0][0].to).toBe('candidate@example.com')
+  })
+
+  it('in dry-run, PIPELINE_NOTIFY_EMAIL overrides MAIL_TEST_RECIPIENT', async () => {
+    const { mailer, send } = fakeMailer()
+    await notifyPipelineSync('candidate@example.com', SUMMARY, {
+      mailer,
+      env: {
+        MAIL_DRY_RUN: 'true',
+        PIPELINE_NOTIFY_EMAIL: 'me@example.com',
+        MAIL_TEST_RECIPIENT: 'notify@example.com',
+      } as NodeJS.ProcessEnv,
     })
     expect(send.mock.calls[0][0].to).toBe('me@example.com')
   })
 
-  it('falls back to the candidate email when no fixed inbox is configured', async () => {
+  it('in dry-run with no test/notify recipient does not send', async () => {
     const { mailer, send } = fakeMailer()
-    await notifyPipelineSync('candidate@example.com', SUMMARY, {
+    const r = await notifyPipelineSync('candidate@example.com', SUMMARY, {
       mailer,
-      env: {} as NodeJS.ProcessEnv,
+      env: { MAIL_DRY_RUN: 'true' } as NodeJS.ProcessEnv,
     })
-    expect(send.mock.calls[0][0].to).toBe('candidate@example.com')
+    expect(r.sent).toBe(false)
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('never throws when the mailer fails', async () => {

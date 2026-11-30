@@ -46,18 +46,26 @@ export async function notifyPipelineSync(
   if (!mailer) return { sent: false, reason: 'resend not configured' }
 
   const siteUrl = opts.siteUrl ?? env.DASHBOARD_PUBLIC_URL?.trim() ?? DEFAULT_SITE_URL
-  // Sync alerts go to a single fixed inbox, independent of MAIL_DRY_RUN: PIPELINE_NOTIFY_EMAIL
-  // if set, else MAIL_TEST_RECIPIENT (so they reliably land there with the current Resend
-  // sandbox sender), else the candidate's own profile email.
-  const to = env.PIPELINE_NOTIFY_EMAIL?.trim() || env.MAIL_TEST_RECIPIENT?.trim() || profileEmail
-  if (!to) return { sent: false, reason: 'no notification recipient configured' }
+  // MAIL_DRY_RUN (from .env) is the switch: true → send to the safe test inbox
+  // (PIPELINE_NOTIFY_EMAIL, else MAIL_TEST_RECIPIENT); false → send to the candidate's
+  // real profile email.
+  const dryRun = env.MAIL_DRY_RUN !== 'false'
+  const testInbox = env.PIPELINE_NOTIFY_EMAIL?.trim() || env.MAIL_TEST_RECIPIENT?.trim() || ''
+  const to = dryRun ? testInbox : profileEmail
+  if (!to) {
+    return {
+      sent: false,
+      dryRun,
+      reason: dryRun ? 'dry-run without a test/notify recipient' : 'no profile email',
+    }
+  }
 
   const jobWord = summary.ingested === 1 ? 'job' : 'jobs'
   const subject = `${summary.ingested} new ${jobWord} synced to Tech Job Hunter AI`
   try {
     await mailer.send({ to, subject, html: renderPipelineSyncEmail(summary, siteUrl) })
-    return { sent: true }
+    return { sent: true, dryRun }
   } catch (reason) {
-    return { sent: false, reason: reason instanceof Error ? reason.message : String(reason) }
+    return { sent: false, dryRun, reason: reason instanceof Error ? reason.message : String(reason) }
   }
 }
