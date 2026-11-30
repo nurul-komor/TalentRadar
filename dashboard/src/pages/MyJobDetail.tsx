@@ -277,22 +277,19 @@ export function MyJobDetailPage() {
                   )
                 })}
               </div>
-              {job.classification && (
+              {(job.classification === 'high' || job.classification === 'good' || job.eligible === false) && (
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
-                    {{ high: 'High priority', good: 'Good match', reject: 'Below bar' }[job.classification]}
-                  </span>
+                  {(job.classification === 'high' || job.classification === 'good') && (
+                    <span className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
+                      {{ high: 'High priority', good: 'Good match' }[job.classification]}
+                    </span>
+                  )}
                   {job.eligible === false && (
                     <span className="inline-flex items-center rounded-lg border border-[var(--line)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
                       Ineligible
                     </span>
                   )}
                 </div>
-              )}
-              {job.scoreExplanation && (
-                <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-text)]">
-                  {job.scoreExplanation}
-                </p>
               )}
             </div>
           )}
