@@ -165,6 +165,7 @@ LENGTH: recruiter-scannable, never over TWO pages (use page two only when the ca
 COVER LETTER (\`coverLetter\`):
 - The FIRST line is the email subject, exactly \`Subject: <line>\` (e.g. \`Subject: Application for Senior Backend Engineer — Jane Doe\`), based on the real job title and candidate name. Then one blank line, then the body (greeting, 2–3 short paragraphs, sign-off).
 - Grounded in the master CV (same factual-accuracy rules; numbers consistent with the tailored CV); it is sent as-is, so NO placeholders or bracketed blanks. Never name the candidate's past/current employers — describe the experience generically ("in a prior role", "at a previous SaaS company", "building order-management systems"); the only organization you may name is the hiring company.
+- LENGTH: the body (everything after the \`Subject:\` line) MUST be 250–300 words — never exceed 300. Keep it tight: greeting, 2–3 short paragraphs, sign-off. Cut filler to fit; do not pad to reach the floor.
 
 HUMAN TONE (cover letter and outreach message ONLY — never the tailored CV, which stays terse, structured, and ATS-formatted):
 - Write the way a thoughtful person writes: natural, specific, and direct; vary sentence length, rhythm, and openings. Contractions are fine (I'm, I've); a warm, confident, conversational-but-professional register reads human, stiff formality reads like a template.
