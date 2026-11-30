@@ -14,6 +14,7 @@ import { createUserJobsRoutes } from './routes/userJobs.js'
 import { createApplicationsRoutes } from './routes/applications.js'
 import { createAutomationRoutes } from './routes/automation.js'
 import { createJobTrackingRoutes } from './routes/jobTracking.js'
+import { createPipelineRoutes, type PipelineRouteDeps } from './routes/pipeline.js'
 import { remoteOkSource } from './discovery/sources/remoteok.js'
 import { weWorkRemotelySource } from './discovery/sources/weworkremotely.js'
 import { himalayasSource } from './discovery/sources/himalayas.js'
@@ -63,6 +64,14 @@ export function mountRoutes(
   // The CV uploader is env-only (Cloudinary), unaffected by AI settings, so it's built once.
   const cvUploader = createCloudinaryUploader(process.env)
 
+  // Deps for the private ChatGPT sync pipeline (ingest→filter→score→prepare). Extractor
+  // and materials generator are read off the live AI runtime per request so runtime-saved
+  // credentials apply immediately.
+  const pipelineDeps: PipelineRouteDeps = {
+    getExtractor: () => ai.requirementsExtractor,
+    getMaterialsGenerator: () => ai.materialsGenerator,
+  }
+
   // Refresh each account's last-active timestamp on any authenticated request (best-effort,
   // throttled). Mounted before the routes so it wraps every endpoint.
   app.use('*', createActivityTracker(db, jwtSecret))
@@ -88,6 +97,7 @@ export function mountRoutes(
   app.route('/applications', createApplicationsRoutes(db, jwtSecret))
   app.route('/automation', createAutomationRoutes(db, jwtSecret))
   app.route('/job-tracking', createJobTrackingRoutes(db, jwtSecret))
+  app.route('/pipeline', createPipelineRoutes(db, jwtSecret, pipelineDeps))
   // All AI-backed routes mount unconditionally and resolve the current provider/embedder off
   // the runtime per request — a route returns 503 (or, for user-jobs, falls back to heuristic
   // extraction) when nothing is configured, and starts working the moment credentials are saved.

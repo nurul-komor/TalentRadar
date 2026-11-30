@@ -66,9 +66,17 @@ export async function runScoring(
         continue
       }
 
-      const { score, breakdown } = computeScore(requirements, job, profile)
+      const result = computeScore(requirements, { ...job, extractedRequirements: requirements }, profile)
       await jobs.updateOne(jobKey, {
-        $set: { score, scoreBreakdown: breakdown, scoredAt: now },
+        $set: {
+          score: result.score,
+          scoreBreakdown: result.breakdown,
+          classification: result.classification,
+          eligible: result.eligible,
+          disqualifiers: result.disqualifiers,
+          scoreExplanation: result.explanation,
+          scoredAt: now,
+        },
       })
       scored += 1
     } catch (reason) {

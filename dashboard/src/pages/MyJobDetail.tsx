@@ -2,10 +2,12 @@ import { Icon } from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Profile, UserJob, UserJobVisibility } from '@job-hunter/shared'
+import { SCORE_FACTOR_CAPS, SCORE_FACTOR_LABELS } from '@job-hunter/shared'
 import { apiFetch } from '../api/client'
 import { PublicNav } from '../components/Nav'
 import { FormError } from '../components/FormError'
 import { Pill } from '../components/Pill'
+import { ScoreRing } from '../components/ScoreRing'
 import { LogoChip } from '../components/LogoChip'
 import { ApplyDrawer } from '../components/ApplyDrawer'
 import { Footer } from '../components/Footer'
@@ -247,6 +249,53 @@ export function MyJobDetailPage() {
         </div>
 
         <aside className="evidence">
+          {job.score != null && job.scoreBreakdown && (
+            <div className="ev-card">
+              <div className="head">
+                <div>
+                  <div className="t">Match score</div>
+                  <div className="v">
+                    {job.source === 'chatgpt' ? 'Synced via ChatGPT' : 'Scored'}
+                  </div>
+                </div>
+                <ScoreRing score={job.score} size={56} strokeWidth={5} />
+              </div>
+              <div className="bars">
+                {(Object.keys(SCORE_FACTOR_CAPS) as Array<keyof typeof SCORE_FACTOR_CAPS>).map((k) => {
+                  const value = job.scoreBreakdown?.[k] ?? 0
+                  const pct = Math.round((value / SCORE_FACTOR_CAPS[k]) * 100)
+                  return (
+                    <div className="bar-row" key={k}>
+                      <span className="lbl">{SCORE_FACTOR_LABELS[k]}</span>
+                      <div className="bar-track">
+                        <div className="bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="pct">
+                        {value}/{SCORE_FACTOR_CAPS[k]}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+              {job.classification && (
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
+                    {{ high: 'High priority', good: 'Good match', reject: 'Below bar' }[job.classification]}
+                  </span>
+                  {job.eligible === false && (
+                    <span className="inline-flex items-center rounded-lg border border-[var(--line)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
+                      Ineligible
+                    </span>
+                  )}
+                </div>
+              )}
+              {job.scoreExplanation && (
+                <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-text)]">
+                  {job.scoreExplanation}
+                </p>
+              )}
+            </div>
+          )}
           <div className="ev-card">
             <div className="ev-kv">
               <div>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import type { Job, Profile } from '@job-hunter/shared'
+import { SCORE_FACTOR_CAPS, SCORE_FACTOR_LABELS } from '@job-hunter/shared'
 import { apiFetch } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { gsap } from '../lib/gsap'
@@ -28,21 +29,9 @@ function formatSalary(job: Job): string {
   return `$${(job.salaryMin ?? job.salaryMax)?.toLocaleString()}`
 }
 
-const SCORE_MAX = {
-  workAuthFit: 30,
-  remoteFit: 20,
-  salaryFit: 20,
-  skillMatch: 20,
-  locationFit: 10,
-} as const
-
-const SCORE_LABELS = {
-  workAuthFit: 'Work authorization',
-  remoteFit: 'Remote fit',
-  salaryFit: 'Compensation',
-  skillMatch: 'Skills match',
-  locationFit: 'Location',
-} as const
+// §5 factor caps/labels come from shared so the UI never drifts from the scorer.
+const SCORE_MAX = SCORE_FACTOR_CAPS
+const SCORE_LABELS = SCORE_FACTOR_LABELS
 
 export function JobDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -335,6 +324,23 @@ export function JobDetailPage() {
                   )
                 })}
               </div>
+              {job.classification && (
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
+                    {{ high: 'High priority', good: 'Good match', reject: 'Below bar' }[job.classification]}
+                  </span>
+                  {job.eligible === false && (
+                    <span className="inline-flex items-center rounded-lg border border-[var(--line)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-text)]">
+                      Ineligible
+                    </span>
+                  )}
+                </div>
+              )}
+              {job.scoreExplanation && (
+                <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-text)]">
+                  {job.scoreExplanation}
+                </p>
+              )}
             </div>
           )}
 

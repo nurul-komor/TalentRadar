@@ -13,7 +13,16 @@ export async function ensureApplicationIndexes(db: Db): Promise<void> {
   // shared job lock out everyone else (they'd 403 on read and collide on
   // insert), so drop it before creating the compound one.
   const applications = db.collection('applications')
-  const existing = await applications.indexes()
+  // Listing indexes on a never-created collection throws NamespaceNotFound (code 26) on
+  // some MongoDB builds; a fresh collection simply has no legacy index to drop.
+  let existing: Array<{ name?: string }> = []
+  try {
+    existing = await applications.indexes()
+  } catch (reason) {
+    if (!(reason instanceof Error && /ns does not exist|NamespaceNotFound/i.test(reason.message))) {
+      throw reason
+    }
+  }
   if (existing.some((index) => index.name === 'jobId_1')) {
     await applications.dropIndex('jobId_1')
   }

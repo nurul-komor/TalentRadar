@@ -1,0 +1,109 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TalentRadar Private Job Sync",
+    "description": "Push jobs found on the web into my private TalentRadar store; the server filters, scores (0-100) and prepares tailored application materials. It never submits anything.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://tech-job-hunter-ai-api.vercel.app" }
+  ],
+  "paths": {
+    "/pipeline/ingest": {
+      "post": {
+        "operationId": "ingestJobs",
+        "summary": "Ingest discovered jobs, then filter, score and prepare the qualified ones.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/IngestRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pipeline result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PipelineResult" }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Missing or invalid token" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "schemas": {
+      "IngestRequest": {
+        "type": "object",
+        "required": ["jobs"],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/ExternalJob" }
+          },
+          "dailyTarget": {
+            "type": "integer",
+            "description": "Max jobs to prepare this run (default 10, max 50).",
+            "default": 10
+          },
+          "generateMaterials": {
+            "type": "boolean",
+            "description": "Auto-generate tailored CV + cover letter (default true).",
+            "default": true
+          }
+        }
+      },
+      "ExternalJob": {
+        "type": "object",
+        "required": ["title", "company"],
+        "properties": {
+          "title": { "type": "string" },
+          "company": { "type": "string" },
+          "description": { "type": "string", "description": "Full job description text." },
+          "url": { "type": "string", "format": "uri" },
+          "location": { "type": "string" },
+          "salaryMin": { "type": "number", "description": "Monthly or yearly min, in USD." },
+          "salaryMax": { "type": "number", "description": "In USD." },
+          "source": { "type": "string", "description": "Where it was found, e.g. 'linkedin', 'remoteok'." },
+          "postedAt": { "type": "string", "description": "ISO date the job was posted." }
+        }
+      },
+      "PipelineResult": {
+        "type": "object",
+        "properties": {
+          "ingested": { "type": "integer" },
+          "duplicatesSkipped": { "type": "integer" },
+          "scored": { "type": "integer" },
+          "qualifiedFound": { "type": "integer" },
+          "filteredOut": { "type": "integer" },
+          "preparedCount": { "type": "integer" },
+          "deferredCount": { "type": "integer" },
+          "prepared": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": { "type": "string" },
+                "title": { "type": "string" },
+                "company": { "type": "string" },
+                "score": { "type": "integer" },
+                "classification": { "type": "string" },
+                "status": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }]
+}

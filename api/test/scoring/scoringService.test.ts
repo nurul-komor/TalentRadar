@@ -111,8 +111,12 @@ describe('runScoring', () => {
     expect(result).toEqual({ checked: 1, scored: 1, deferred: 0, errors: [] })
     expect(callCount()).toBe(1)
     const stored = await db.collection('jobs').findOne({ sourceJobId: '1' })
-    // citizen(30) + remoteOnly+fullyRemote(20) + no-minSalary(20) + no-requiredSkills(10) + no-locationPref(10)
-    expect(stored?.score).toBe(90)
+    // §5: technical(15, no required skills) + experience(20, no min) + location&elig(20,
+    // citizen 10 + remote 10) + salary(15, no pref) + responsibilities(7, no target roles)
+    // + credibility(5, remoteok + company present) = 82
+    expect(stored?.score).toBe(82)
+    expect(stored?.classification).toBeDefined()
+    expect(stored?.scoreExplanation).toContain('Overall 82/100')
     expect(stored?.contentHash).not.toBeNull()
     expect(stored?.extractedRequirements).toEqual(FIXED_REQUIREMENTS)
   })

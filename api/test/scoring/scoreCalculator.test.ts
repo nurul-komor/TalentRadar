@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { computeScore } from '../../src/scoring/scoreCalculator'
+import { computeScore, computeCandidateYears } from '../../src/scoring/scoreCalculator'
+import type { ScoreableJob } from '../../src/scoring/scoreCalculator'
 import type { JobRequirements, Profile } from '@job-hunter/shared'
 import { emptyResume } from '@job-hunter/shared'
 
@@ -12,12 +13,22 @@ const BASE_REQUIREMENTS: JobRequirements = {
   remoteType: 'fully_remote',
 }
 
-const BASE_JOB = { salaryMin: null, salaryMax: null, location: null }
+const BASE_JOB: ScoreableJob = {
+  sourceId: 'remoteok',
+  title: 'Full Stack Developer',
+  company: 'Acme',
+  rawDescription: 'We are hiring a full stack developer to build our Laravel + React SaaS platform.',
+  location: null,
+  salaryMin: null,
+  salaryMax: null,
+  extractedRequirements: BASE_REQUIREMENTS,
+  govtDetails: null,
+}
 
 function baseProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     email: 'user@example.com',
-    eligibility: { workAuthorization: 'citizen', countries: [] },
+    eligibility: { workAuthorization: 'citizen', countries: ['Bangladesh'] },
     preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: null, locations: [] },
     cvText: null,
     resume: emptyResume(),
@@ -26,166 +37,151 @@ function baseProfile(overrides: Partial<Profile> = {}): Profile {
   }
 }
 
-describe('computeScore — workAuthFit', () => {
-  it('gives full work-auth credit to a citizen regardless of the job requirement', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, workAuthRequirement: 'citizen_only' },
-      BASE_JOB,
-      baseProfile({ eligibility: { workAuthorization: 'citizen', countries: [] } })
-    )
-    expect(breakdown.workAuthFit).toBe(30)
-  })
-
-  it('gives zero work-auth credit when the candidate needs a visa and the job is citizen-only', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, workAuthRequirement: 'citizen_only' },
-      BASE_JOB,
-      baseProfile({ eligibility: { workAuthorization: 'visa_required', countries: [] } })
-    )
-    expect(breakdown.workAuthFit).toBe(0)
-  })
-
-  it('pulls the work-auth score down when the candidate eligibility itself is unknown', () => {
-    const { breakdown } = computeScore(
-      BASE_REQUIREMENTS,
-      BASE_JOB,
-      baseProfile({ eligibility: { workAuthorization: 'unknown', countries: [] } })
-    )
-    expect(breakdown.workAuthFit).toBe(10)
-  })
-})
-
-describe('computeScore — remoteFit', () => {
-  it('gives full remote credit when remoteOnly is false, regardless of job remoteType', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, remoteType: 'onsite' },
-      BASE_JOB,
-      baseProfile({ preferences: { targetRoles: [], remoteOnly: false, minSalaryUsd: null, locations: [] } })
-    )
-    expect(breakdown.remoteFit).toBe(20)
-  })
-
-  it('gives zero remote credit for an onsite job when the candidate wants remote only', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, remoteType: 'onsite' },
-      BASE_JOB,
-      baseProfile()
-    )
-    expect(breakdown.remoteFit).toBe(0)
-  })
-})
-
-describe('computeScore — salaryFit', () => {
-  it('gives full salary credit when the candidate has no minimum salary preference', () => {
+describe('computeScore — technical skills (cap 30)', () => {
+  it('gives neutral half credit when no required skills are listed', () => {
     const { breakdown } = computeScore(BASE_REQUIREMENTS, BASE_JOB, baseProfile())
-    expect(breakdown.salaryFit).toBe(20)
+    expect(breakdown.technicalSkills).toBe(15)
   })
 
-  it('pulls the salary score down when the job salary is undisclosed but the candidate has a minimum', () => {
+  it('gives zero when there is no CV/skills to match', () => {
+    const { breakdown } = computeScore(
+      { ...BASE_REQUIREMENTS, requiredSkills: ['php'] },
+      { ...BASE_JOB, extractedRequirements: { ...BASE_REQUIREMENTS, requiredSkills: ['php'] } },
+      baseProfile({ cvText: null })
+    )
+    expect(breakdown.technicalSkills).toBe(0)
+  })
+
+  it('awards proportional credit up to the 30-pt cap', () => {
+    const req = { ...BASE_REQUIREMENTS, requiredSkills: ['php', 'laravel', 'react', 'kubernetes'] }
+    const { breakdown } = computeScore(
+      req,
+      { ...BASE_JOB, extractedRequirements: req },
+      baseProfile({ cvText: 'Expert in PHP, Laravel and React.' })
+    )
+    expect(breakdown.technicalSkills).toBe(Math.round((3 / 4) * 30)) // 23
+  })
+})
+
+describe('computeScore — experience (cap 20)', () => {
+  it('gives full credit when no minimum experience is stated', () => {
+    const { breakdown } = computeScore(BASE_REQUIREMENTS, BASE_JOB, baseProfile())
+    expect(breakdown.experience).toBe(20)
+  })
+
+  it('gives full credit when candidate years meet the minimum', () => {
+    const req = { ...BASE_REQUIREMENTS, minExperienceYears: 3 }
+    const profile = baseProfile({
+      resume: {
+        ...emptyResume(),
+        experience: [{ company: 'wOow', role: 'SWE', startDate: '2020', endDate: '2026', bullets: [] }],
+      },
+    })
+    const { breakdown } = computeScore(req, { ...BASE_JOB, extractedRequirements: req }, profile)
+    expect(breakdown.experience).toBe(20)
+  })
+
+  it('pulls experience down when the candidate is short', () => {
+    const req = { ...BASE_REQUIREMENTS, minExperienceYears: 8 }
+    const profile = baseProfile({
+      resume: {
+        ...emptyResume(),
+        experience: [{ company: 'wOow', role: 'SWE', startDate: '2022', endDate: '2026', bullets: [] }],
+      },
+    })
+    const { breakdown } = computeScore(req, { ...BASE_JOB, extractedRequirements: req }, profile)
+    expect(breakdown.experience).toBe(0) // 4 yrs vs 8-yr min, 4 short
+  })
+})
+
+describe('computeScore — salary (cap 15)', () => {
+  it('treats an undisclosed salary as unknown, not ineligible', () => {
     const { breakdown } = computeScore(
       BASE_REQUIREMENTS,
       BASE_JOB,
       baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: 100000, locations: [] } })
     )
-    expect(breakdown.salaryFit).toBe(5)
+    expect(breakdown.salary).toBe(11)
   })
 
-  it('gives full salary credit when the job salary meets the minimum', () => {
+  it('gives full credit when salary meets the minimum', () => {
     const { breakdown } = computeScore(
       BASE_REQUIREMENTS,
       { ...BASE_JOB, salaryMax: 120000 },
       baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: 100000, locations: [] } })
     )
-    expect(breakdown.salaryFit).toBe(20)
-  })
-
-  it('gives zero salary credit when the job salary is below the minimum', () => {
-    const { breakdown } = computeScore(
-      BASE_REQUIREMENTS,
-      { ...BASE_JOB, salaryMax: 80000 },
-      baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: 100000, locations: [] } })
-    )
-    expect(breakdown.salaryFit).toBe(0)
+    expect(breakdown.salary).toBe(15)
   })
 })
 
-describe('computeScore — skillMatch', () => {
-  it('gives a neutral skill score when the job lists no required skills', () => {
-    const { breakdown } = computeScore(BASE_REQUIREMENTS, BASE_JOB, baseProfile())
-    expect(breakdown.skillMatch).toBe(10)
+describe('computeScore — classification + hard-eligibility override', () => {
+  it('classifies a strong, eligible job as high priority', () => {
+    const req = { ...BASE_REQUIREMENTS, requiredSkills: ['php', 'laravel', 'react'] }
+    const result = computeScore(
+      req,
+      { ...BASE_JOB, salaryMax: 150000, extractedRequirements: req },
+      baseProfile({
+        cvText: 'PHP Laravel React Node full stack developer',
+        preferences: {
+          targetRoles: ['Full Stack Developer'],
+          remoteOnly: true,
+          minSalaryUsd: 100000,
+          locations: [],
+        },
+      })
+    )
+    expect(result.classification).toBe('high')
+    expect(result.eligible).toBe(true)
+    expect(result.score).toBeGreaterThanOrEqual(85)
+    expect(result.explanation).toContain('High priority')
   })
 
-  it('gives zero skill credit when the candidate has no CV text to match against', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, requiredSkills: ['typescript'] },
-      BASE_JOB,
-      baseProfile({ cvText: null })
+  it('forces reject + ineligible when the job is citizen-only and the candidate needs a visa', () => {
+    const req: JobRequirements = { ...BASE_REQUIREMENTS, workAuthRequirement: 'citizen_only', requiredSkills: ['php'] }
+    const result = computeScore(
+      req,
+      { ...BASE_JOB, salaryMax: 150000, extractedRequirements: req },
+      baseProfile({
+        cvText: 'php laravel react',
+        eligibility: { workAuthorization: 'visa_required', countries: ['Bangladesh'] },
+      })
     )
-    expect(breakdown.skillMatch).toBe(0)
+    expect(result.eligible).toBe(false)
+    expect(result.classification).toBe('reject')
+    expect(result.disqualifiers.length).toBeGreaterThan(0)
   })
 
-  it('awards partial credit proportional to the fraction of required skills found in the CV', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, requiredSkills: ['typescript', 'react', 'graphql', 'kubernetes'] },
-      BASE_JOB,
-      baseProfile({ cvText: 'Experienced with TypeScript and React in production.' })
+  it('forces reject for an unrelated role category even if the tally is decent', () => {
+    const result = computeScore(
+      BASE_REQUIREMENTS,
+      {
+        ...BASE_JOB,
+        title: 'Registered Nurse',
+        rawDescription: 'Provide patient care in our hospital ward. Nursing license required.',
+        extractedRequirements: BASE_REQUIREMENTS,
+      },
+      baseProfile()
     )
-    expect(breakdown.skillMatch).toBe(10) // 2 of 4 matched = 50% of 20
-  })
-
-  it('awards full skill credit when every required skill is found in the CV', () => {
-    const { breakdown } = computeScore(
-      { ...BASE_REQUIREMENTS, requiredSkills: ['typescript', 'react'] },
-      BASE_JOB,
-      baseProfile({ cvText: 'Expert in TypeScript and React.' })
-    )
-    expect(breakdown.skillMatch).toBe(20)
+    expect(result.classification).toBe('reject')
+    expect(result.eligibility.relevant).toBe(false)
   })
 })
 
-describe('computeScore — locationFit', () => {
-  it('gives full location credit when the candidate has no location preference', () => {
-    const { breakdown } = computeScore(BASE_REQUIREMENTS, BASE_JOB, baseProfile())
-    expect(breakdown.locationFit).toBe(10)
+describe('computeCandidateYears', () => {
+  it('merges overlapping ranges so concurrent roles are not double-counted', () => {
+    const profile = baseProfile({
+      resume: {
+        ...emptyResume(),
+        experience: [
+          { company: 'A', role: 'SWE', startDate: '2020', endDate: '2024', bullets: [] },
+          { company: 'B', role: 'Freelance', startDate: '2022', endDate: '2024', bullets: [] },
+        ],
+      },
+    })
+    expect(computeCandidateYears(profile)).toBe(4)
   })
 
-  it('gives partial location credit when the job location is unknown', () => {
-    const { breakdown } = computeScore(
-      BASE_REQUIREMENTS,
-      BASE_JOB,
-      baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: null, locations: ['Germany'] } })
-    )
-    expect(breakdown.locationFit).toBe(5)
-  })
-
-  it('gives full location credit when the job location matches a preferred location', () => {
-    const { breakdown } = computeScore(
-      BASE_REQUIREMENTS,
-      { ...BASE_JOB, location: 'Remote - Germany' },
-      baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: null, locations: ['Germany'] } })
-    )
-    expect(breakdown.locationFit).toBe(10)
-  })
-
-  it('gives zero location credit when the job location does not match any preferred location', () => {
-    const { breakdown } = computeScore(
-      BASE_REQUIREMENTS,
-      { ...BASE_JOB, location: 'Remote - France' },
-      baseProfile({ preferences: { targetRoles: [], remoteOnly: true, minSalaryUsd: null, locations: ['Germany'] } })
-    )
-    expect(breakdown.locationFit).toBe(0)
-  })
-})
-
-describe('computeScore — total', () => {
-  it('sums all five sub-scores into the total score', () => {
-    const { score, breakdown } = computeScore(BASE_REQUIREMENTS, BASE_JOB, baseProfile())
-    const expectedTotal =
-      breakdown.workAuthFit +
-      breakdown.remoteFit +
-      breakdown.salaryFit +
-      breakdown.skillMatch +
-      breakdown.locationFit
-    expect(score).toBe(expectedTotal)
+  it('returns null when there is no experience to estimate from', () => {
+    expect(computeCandidateYears(baseProfile())).toBeNull()
   })
 })

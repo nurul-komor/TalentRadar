@@ -83,12 +83,17 @@ describe('JobSchema', () => {
       extractedAt: '2026-10-24T00:00:00.000Z',
       score: 85,
       scoreBreakdown: {
-        workAuthFit: 30,
-        remoteFit: 20,
-        salaryFit: 20,
-        skillMatch: 15,
-        locationFit: 0,
+        technicalSkills: 30,
+        experience: 20,
+        locationEligibility: 20,
+        salary: 15,
+        responsibilities: 10,
+        companyCredibility: 5,
       },
+      classification: 'high',
+      eligible: true,
+      disqualifiers: [],
+      scoreExplanation: 'Strong match across all factors.',
       scoredAt: '2026-10-24T00:00:00.000Z',
     })
     expect(result.success).toBe(true)

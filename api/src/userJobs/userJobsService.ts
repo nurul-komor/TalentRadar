@@ -311,6 +311,9 @@ export async function createUserJob(
     salaryMax?: number | null
     url?: string | null
     visibility: UserJob['visibility']
+    // Set by the private ChatGPT sync pipeline; omitted for manual Add-Job saves.
+    source?: string | null
+    discoveredAt?: string | null
   }
 ): Promise<UserJob> {
   const now = new Date().toISOString()
@@ -324,6 +327,8 @@ export async function createUserJob(
     salaryMax: input.salaryMax ?? null,
     url: input.url ?? null,
     visibility: input.visibility,
+    source: input.source ?? null,
+    discoveredAt: input.discoveredAt ?? null,
     createdAt: now,
     updatedAt: now,
   }
