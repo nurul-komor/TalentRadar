@@ -94,7 +94,10 @@ export async function generateMaterials(
   // Lazily extracts structured requirements for jobs that have none yet (user-added
   // jobs never get a scoring pass, so their requirements — which drive the résumé's
   // keyword/skill coverage — would otherwise be null). Null when no LLM is configured.
-  requirementsExtractor: JobRequirementsExtractor | null
+  requirementsExtractor: JobRequirementsExtractor | null,
+  // When true, generate only the tailored CV (no cover letter / outreach). The
+  // automated pipeline sets this; the manual dashboard flow leaves it off.
+  cvOnly = false
 ): Promise<GenerateMaterialsResult> {
   // Resolves a discovered job (shared `jobs` collection) or a user-added job
   // (`userJobs`, scoped to this profile via the `userJob:<id>` jobId scheme) into
@@ -129,7 +132,7 @@ export async function generateMaterials(
     }
   }
 
-  const generation = await generator({ job, profile, requirements })
+  const generation = await generator({ job, profile, requirements, cvOnly })
   await recordUsage(db, generation.usage, generation.model)
 
   // Snapshot the role's skill gap so it can be reviewed later, saved per job on

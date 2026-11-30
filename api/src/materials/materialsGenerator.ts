@@ -28,6 +28,22 @@ const GENERATED_CONTENT_JSON_SCHEMA = {
   additionalProperties: false,
 } satisfies Record<string, unknown>
 
+// CV-only variant (no cover letter / outreach) used by the automated pipeline.
+const CV_ONLY_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    unmetRequirements: { type: 'array', items: { type: 'string' } },
+    tailoredCv: { type: 'string' },
+  },
+  required: ['unmetRequirements', 'tailoredCv'],
+  additionalProperties: false,
+} satisfies Record<string, unknown>
+
+// Appended to the system prompt in CV-only mode so the model doesn't waste effort on,
+// or expect to emit, the cover letter / outreach fields.
+const CV_ONLY_DIRECTIVE =
+  '\n\nOUTPUT MODE: CV ONLY. Produce only `tailoredCv` and `unmetRequirements`. Do NOT write a cover letter or outreach message; ignore any instructions above about them.'
+
 // Best-performing résumés quantify 75%+ of their bullets; ATS/recruiter checks
 // penalize anything less. The prompt already demands this, but models sometimes
 // under-deliver, so we measure the result and regenerate once if it falls short.
@@ -297,7 +313,7 @@ export function createMaterialsGenerator(
   reasoning: boolean,
   auditModel?: string | null
 ): MaterialsGenerator {
-  return async ({ job, profile, requirements }): Promise<GenerationResult> => {
+  return async ({ job, profile, requirements, cvOnly }): Promise<GenerationResult> => {
     // Normalize the extractor's output up front: it routinely emits raw
     // requirement sentences, responsibilities, education lines, and "…is
     // preferable" meta as "skills". sanitizeSkills strips those so every
@@ -337,7 +353,7 @@ export function createMaterialsGenerator(
         model,
         maxOutputTokens: 12000,
         reasoning,
-        system: MATERIALS_SYSTEM_PROMPT,
+        system: cvOnly ? MATERIALS_SYSTEM_PROMPT + CV_ONLY_DIRECTIVE : MATERIALS_SYSTEM_PROMPT,
         user: buildMaterialsUserPrompt({
           cvText: profile.cvText ?? null,
           projects: (resume?.projects ?? []).map((project) => ({
@@ -357,8 +373,15 @@ export function createMaterialsGenerator(
           retryFeedback,
         }),
         schemaName: 'generated_content',
-        jsonSchema: GENERATED_CONTENT_JSON_SCHEMA,
-        parse: (content: string): GeneratedContent => GeneratedContentSchema.parse(JSON.parse(content)),
+        jsonSchema: cvOnly ? CV_ONLY_JSON_SCHEMA : GENERATED_CONTENT_JSON_SCHEMA,
+        // In CV-only mode the model emits just tailoredCv + unmetRequirements; fill the
+        // cover letter / outreach with empty strings so the record still validates.
+        parse: (content: string): GeneratedContent =>
+          GeneratedContentSchema.parse(
+            cvOnly
+              ? { coverLetter: '', outreachMessage: '', ...(JSON.parse(content) as object) }
+              : JSON.parse(content)
+          ),
       })
 
     // Every keyword the ATS will score the résumé against: the posting's hard

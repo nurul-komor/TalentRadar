@@ -298,7 +298,9 @@ export async function runPipeline(
         profile,
         profileId,
         deps.materialsGenerator,
-        deps.requirementsExtractor
+        deps.requirementsExtractor,
+        // Automated pipeline = CV only (no cover letter), per the ChatGPT-sync flow.
+        true
       )
       if (result.status === 'deferred') {
         budgetExhausted = true

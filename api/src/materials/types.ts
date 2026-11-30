@@ -15,4 +15,8 @@ export type MaterialsGenerator = (input: {
   job: Pick<Job, 'title' | 'company' | 'rawDescription'>
   profile: Profile
   requirements: JobRequirements | null
+  // When true, generate only the tailored CV (no cover letter / outreach message).
+  // The automated pipeline (after the ChatGPT scheduler) sets this; the manual
+  // dashboard flow leaves it off and still produces all documents.
+  cvOnly?: boolean
 }) => Promise<GenerationResult>

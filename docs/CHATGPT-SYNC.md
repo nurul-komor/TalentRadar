@@ -27,8 +27,9 @@ ChatGPT (scheduled, e.g. 9:00 AM Asia/Dhaka)
   (`high` ≥85 / `good` ≥70 / `reject`), `eligible`, `disqualifiers`, and a human-readable
   `scoreExplanation` stored on the job.
 - **Prepare** — for up to `dailyTarget` (default **10**) qualified jobs (`high`/`good`),
-  create an application and auto-generate a tailored CV + cover letter. Stops/defers when
-  the daily AI budget is hit.
+  create an application and auto-generate a **tailored CV only** (no cover letter — the
+  automated pipeline runs CV-only; the manual dashboard flow still produces all documents).
+  Stops/defers when the daily AI budget is hit.
 - **Never submits.** Prepared jobs land in the approval dashboard + tracker for your
   explicit decision.
 

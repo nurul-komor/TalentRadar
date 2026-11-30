@@ -120,6 +120,35 @@ describe('createMaterialsGenerator', () => {
     expect(req.user).toContain('We need Kubernetes experts.')
   })
 
+  it('uses the full schema (with cover letter) by default', async () => {
+    const { provider, complete } = fakeProvider(PARSED_CONTENT)
+    const generator = createMaterialsGenerator(provider, 'claude-opus-4-8', true)
+    await generator({
+      job: { title: 'Engineer', company: 'Acme', rawDescription: 'desc' },
+      profile: PROFILE,
+      requirements: null,
+    })
+    const req = complete.mock.calls[0][0]
+    expect(req.jsonSchema.required).toContain('coverLetter')
+    expect(req.jsonSchema.required).toContain('outreachMessage')
+    expect(req.system).not.toContain('CV ONLY')
+  })
+
+  it('in cvOnly mode requests only the CV (no cover letter) via schema + directive', async () => {
+    const { provider, complete } = fakeProvider(PARSED_CONTENT)
+    const generator = createMaterialsGenerator(provider, 'claude-opus-4-8', true)
+    await generator({
+      job: { title: 'Engineer', company: 'Acme', rawDescription: 'desc' },
+      profile: PROFILE,
+      requirements: null,
+      cvOnly: true,
+    })
+    const req = complete.mock.calls[0][0]
+    expect(req.jsonSchema.required).toEqual(['unmetRequirements', 'tailoredCv'])
+    expect(req.jsonSchema.properties).not.toHaveProperty('coverLetter')
+    expect(req.system).toContain('CV ONLY')
+  })
+
   it('forces required skills missing from the CV into the prompt as a must-include list', async () => {
     const { provider, complete } = fakeProvider(PARSED_CONTENT)
     const generator = createMaterialsGenerator(provider, 'claude-opus-4-8', true)
