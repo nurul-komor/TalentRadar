@@ -23,7 +23,9 @@ export interface PipelineOptions {
   // score/prepare jobs already in the user's private store.
   ingest?: ExternalJobIngest[]
   dailyTarget?: number
-  // Auto-generate tailored CV + cover letter for each shortlisted job (default true).
+  // Auto-generate a tailored CV for each shortlisted job. Default FALSE: the automated
+  // pipeline creates the application (ready for review) but does NOT generate documents —
+  // the user generates the CV manually from the dashboard when they approve.
   generateMaterials?: boolean
 }
 
@@ -210,7 +212,9 @@ export async function runPipeline(
 ): Promise<PipelineResult> {
   const startedAt = new Date().toISOString()
   const dailyTarget = options.dailyTarget ?? DEFAULT_DAILY_TARGET
-  const wantMaterials = options.generateMaterials ?? true
+  // Default OFF — the automated flow prepares the application for review but doesn't
+  // auto-generate the CV; the user generates it by hand on approval.
+  const wantMaterials = options.generateMaterials ?? false
   const errors: PipelineResult['errors'] = []
 
   // --- Ingest (find, done externally by ChatGPT) ---

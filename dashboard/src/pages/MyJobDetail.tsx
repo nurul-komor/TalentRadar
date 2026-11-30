@@ -47,6 +47,7 @@ export function MyJobDetailPage() {
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [scoreExpanded, setScoreExpanded] = useState(false)
 
   useEffect(() => {
     apiFetch(`/user-jobs/${id}`).then(async (res) => {
@@ -251,7 +252,12 @@ export function MyJobDetailPage() {
         <aside className="evidence">
           {job.score != null && job.scoreBreakdown && (
             <div className="ev-card">
-              <div className="head">
+              <button
+                type="button"
+                className="head w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left"
+                aria-expanded={scoreExpanded}
+                onClick={() => setScoreExpanded((v) => !v)}
+              >
                 <div>
                   <div className="t">Match score</div>
                   <div className="v">
@@ -259,7 +265,9 @@ export function MyJobDetailPage() {
                   </div>
                 </div>
                 <ScoreRing score={job.score} size={56} strokeWidth={5} />
-              </div>
+              </button>
+              {scoreExpanded && (
+              <div className="score-reveal">
               <div className="bars">
                 {(Object.keys(SCORE_FACTOR_CAPS) as Array<keyof typeof SCORE_FACTOR_CAPS>).map((k) => {
                   const value = job.scoreBreakdown?.[k] ?? 0
@@ -290,6 +298,8 @@ export function MyJobDetailPage() {
                     </span>
                   )}
                 </div>
+              )}
+              </div>
               )}
             </div>
           )}

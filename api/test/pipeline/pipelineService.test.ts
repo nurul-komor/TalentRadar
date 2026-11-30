@@ -105,6 +105,7 @@ describe('runPipeline (private ChatGPT sync)', () => {
         externalJob({ company: 'Initech', url: 'https://x.com/3' }),
       ],
       dailyTarget: 2,
+      generateMaterials: true,
     })
 
     expect(result.ingested).toBe(3)
@@ -180,9 +181,24 @@ describe('runPipeline (private ChatGPT sync)', () => {
     expect(result.prepared).toHaveLength(0)
   })
 
+  it('by default creates the application for review but does NOT generate materials', async () => {
+    const result = await runPipeline(db, profile(), 'profile-1', deps(), {
+      ingest: [externalJob({ url: 'https://x.com/1' })],
+    })
+    // Application created (ready for review), materials deferred by default.
+    const apps = await db.collection('applications').find({ profileId: 'profile-1' }).toArray()
+    expect(apps).toHaveLength(1)
+    expect(result.preparedCount).toBe(0)
+    expect(result.deferredCount).toBe(1)
+    expect(result.prepared[0].status).toBe('deferred')
+    const materials = await db.collection('materials').find({}).toArray()
+    expect(materials).toHaveLength(0)
+  })
+
   it('writes a pipeline run log', async () => {
     await runPipeline(db, profile(), 'profile-1', deps(), {
       ingest: [externalJob({ url: 'https://x.com/1' })],
+      generateMaterials: true,
     })
     const runs = await db.collection('pipelineRuns').find({ profileId: 'profile-1' }).toArray()
     expect(runs).toHaveLength(1)

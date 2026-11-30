@@ -45,6 +45,7 @@ export function JobDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [relatedJobs, setRelatedJobs] = useState<Job[]>([])
+  const [scoreExpanded, setScoreExpanded] = useState(false)
   const scoreCardRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -81,6 +82,8 @@ export function JobDetailPage() {
     if (!container || !job?.scoreBreakdown) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
+    if (!scoreExpanded) return
+
     const ctx = gsap.context(() => {
       gsap.from('.bar-fill', {
         width: '0%',
@@ -95,7 +98,7 @@ export function JobDetailPage() {
     }, container)
 
     return () => ctx.revert()
-  }, [job?.scoreBreakdown])
+  }, [job?.scoreBreakdown, scoreExpanded])
 
   // Operator-only: re-scrape this job from its source and refresh the stored
   // description/location in place. Normal discovery treats known jobs as
@@ -300,13 +303,20 @@ export function JobDetailPage() {
         <aside className="evidence">
           {job.score !== null && job.scoreBreakdown && (
             <div className="ev-card" ref={scoreCardRef}>
-              <div className="head">
+              <button
+                type="button"
+                className="head w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left"
+                aria-expanded={scoreExpanded}
+                onClick={() => setScoreExpanded((v) => !v)}
+              >
                 <div>
                   <div className="t">Match score</div>
                   <div className="v">{formatDate(job.scoredAt)}</div>
                 </div>
                 <ScoreRing score={job.score} size={56} strokeWidth={5} />
-              </div>
+              </button>
+              {scoreExpanded && (
+              <div className="score-reveal">
               <div className="bars">
                 {Object.entries(job.scoreBreakdown).map(([key, value]) => {
                   const k = key as keyof typeof SCORE_MAX
@@ -337,6 +347,8 @@ export function JobDetailPage() {
                     </span>
                   )}
                 </div>
+              )}
+              </div>
               )}
             </div>
           )}
