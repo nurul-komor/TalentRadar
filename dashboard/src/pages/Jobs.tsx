@@ -777,6 +777,20 @@ export function JobsPage() {
     Number(salaryMin.trim() !== '' || salaryMax.trim() !== '')
   const hasActiveFilters = activeFilterCount > 0
 
+  // Added jobs and community (shared) jobs are not part of the discovery feed and
+  // carry no board source, posting date, salary, or location the feed filters
+  // target. When any such feed-scoped filter is active they can't honor it, so
+  // they must NOT be merged into the "All jobs" results — otherwise they'd leak
+  // past the filter (e.g. showing non–Brain Station 23 jobs under that source).
+  // Keyword/language still narrow them (handled by the matchers), so they're
+  // deliberately excluded here.
+  const feedScopeFilterActive =
+    sourceSelection.kind !== 'all' ||
+    datePosted !== 'all' ||
+    debouncedLocation.trim() !== '' ||
+    debouncedSalaryMin.trim() !== '' ||
+    debouncedSalaryMax.trim() !== ''
+
   function toggleLanguage(value: string, checked: boolean) {
     const next = checked
       ? [...selectedLanguages, value]
@@ -836,12 +850,14 @@ export function JobsPage() {
   // request is wasted work on load. Mirrors the `myJobRows` condition below.
   const needMyJobs =
     isAuthenticated &&
-    (savedMode || category === 'mine' || (category === 'all' && offset === 0 && !internetMode && !sortByMatch))
+    (savedMode ||
+      category === 'mine' ||
+      (category === 'all' && offset === 0 && !internetMode && !sortByMatch && !feedScopeFilterActive))
 
   // Community (other members' shared) jobs only render on the first page of
   // "All jobs". Fetch /jobs/community only for that view. Mirrors `communityJobRows`.
   const needCommunity =
-    !savedMode && !internetMode && !sortByMatch && category === 'all' && offset === 0
+    !savedMode && !internetMode && !sortByMatch && category === 'all' && offset === 0 && !feedScopeFilterActive
 
   useEffect(() => {
     if (!needMyJobs) {
@@ -1254,9 +1270,11 @@ export function JobsPage() {
   // so they're left out there.
   const myJobRows = savedMode
     ? visibleMyJobs
-    : !internetMode && !sortByMatch && (category === 'mine' || (category === 'all' && offset === 0))
+    : !internetMode && !sortByMatch && category === 'mine'
       ? visibleMyJobs
-      : []
+      : !internetMode && !sortByMatch && category === 'all' && offset === 0 && !feedScopeFilterActive
+        ? visibleMyJobs
+        : []
 
   // Public jobs shared by other members. They live in another user's space, so
   // they aren't bookmarkable and never appear in saved mode; otherwise they honor
@@ -1267,7 +1285,9 @@ export function JobsPage() {
     .filter((job) => userJobMatchesLanguages(job, selectedLanguages))
     .filter((job) => userJobMatchesKeyword(job, debouncedKeyword))
   const communityJobRows =
-    !savedMode && !internetMode && !sortByMatch && category === 'all' && offset === 0 ? visibleCommunityJobs : []
+    !savedMode && !internetMode && !sortByMatch && category === 'all' && offset === 0 && !feedScopeFilterActive
+      ? visibleCommunityJobs
+      : []
 
   // Merge added jobs into the discovery feed inline, newest-first, instead of
   // pinning them above it. Each row keeps its own renderer (added jobs link to
@@ -1694,6 +1714,7 @@ export function JobsPage() {
                 </div>
               </div>
 
+              <div className="jv-results__scroll">
               <div className="jv-results__meta">
                 <span className="count">
                   <b>{jobsCountLabel}</b>
@@ -1823,6 +1844,7 @@ export function JobsPage() {
                   </div>
                 </div>
               )}
+              </div>
             </section>
           </div>
         </main>

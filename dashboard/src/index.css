@@ -1095,6 +1095,22 @@ footer{padding-block:56px 64px;}
 .jv-side{display:flex;flex-direction:column;gap:18px;position:sticky;top:84px;}
 @media (max-width:1023px){.jv-side{display:none;}}
 
+/* Independent scroll panes (desktop): the filter rail and the job list each get
+   their own scrollbar so they move independently of one another. Both panes are
+   capped to the viewport height below the sticky nav and scroll internally. */
+.jv-results__scroll{display:flex;flex-direction:column;gap:16px;}
+@media (min-width:1024px){
+  .jv-side{max-height:calc(100vh - 104px);overflow-y:auto;overflow-x:hidden;padding-right:6px;}
+  .jv-results{position:sticky;top:84px;max-height:calc(100vh - 104px);}
+  .jv-results__scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:6px;}
+  /* Slim, unobtrusive scrollbars for both panes. */
+  .jv-side,.jv-results__scroll{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;}
+  .jv-side::-webkit-scrollbar,.jv-results__scroll::-webkit-scrollbar{width:8px;}
+  .jv-side::-webkit-scrollbar-thumb,.jv-results__scroll::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:2px solid transparent;background-clip:padding-box;}
+  .jv-side::-webkit-scrollbar-thumb:hover,.jv-results__scroll::-webkit-scrollbar-thumb:hover{background:var(--muted-text);background-clip:padding-box;}
+  .jv-side::-webkit-scrollbar-track,.jv-results__scroll::-webkit-scrollbar-track{background:transparent;}
+}
+
 .jv-ai-card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius-md);box-shadow:var(--shadow-card);padding:20px;}
 /* Drifting accent dots behind the card — solid translucent + blur (no gradient). */
 .jv-ai-orbit{position:absolute;inset:0;pointer-events:none;z-index:0;}
@@ -1153,7 +1169,10 @@ footer{padding-block:56px 64px;}
 .jv-results__tools .lp-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;}
 .jv-results__tools .lp-chip svg{flex:none;}
 .jv-filter-trigger{display:none;}
-@media (max-width:1023px){.jv-filter-trigger{display:inline-flex;}}
+/* On mobile/tablet the page switches to the stacked, drawer-based layout and the
+   results collapse toward a single column, so the grid/list view toggle is
+   redundant — hide it and surface the Filters drawer trigger instead. */
+@media (max-width:1023px){.jv-filter-trigger{display:inline-flex;}.view-toggle{display:none;}}
 /* Mobile: stack the toolbar so the category tabs, sort tabs, Filters button and
    view toggle never overflow. Each segmented control scrolls within itself. */
 @media (max-width:640px){
@@ -1162,8 +1181,6 @@ footer{padding-block:56px 64px;}
   .jv-results__tools{width:100%;flex:none;flex-wrap:wrap;justify-content:space-between;gap:8px;}
   .jv-results__tools .lp-filters{min-width:0;}
   .jv-filter-trigger{flex:1;justify-content:center;}
-  /* The grid collapses to one column on mobile, so the grid/list toggle is redundant. */
-  .view-toggle{display:none;}
 }
 .jv-results__meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .jv-govt-note{font-size:12.5px;color:var(--muted-text);}
