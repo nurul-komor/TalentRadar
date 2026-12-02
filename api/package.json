@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run build -w @job-hunter/shared",
     "dev": "tsx watch --env-file=.env src/server.ts",
+    "pretypecheck": "npm run build -w @job-hunter/shared",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "pretest": "npm run build -w @job-hunter/shared",
     "test": "vitest run"
   },
   "dependencies": {
