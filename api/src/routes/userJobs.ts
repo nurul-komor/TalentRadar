@@ -115,12 +115,12 @@ export function createUserJobsRoutes(
     // leftover application would otherwise trip the duplicate-application guard
     // (same company/title) when the user re-adds the role, and show up as a
     // ghost in their applications list. The apply-flow jobId is `userJob:<id>`,
-    // and that id is unique to this user-job, so jobId-only filters are safe for
-    // the owner-less run/approval records.
+    // and that id is unique to this user-job, so a jobId-only filter is safe and
+    // complete for every keyed record — no other profile can own one.
     const jobId = `${USER_JOB_SOURCE_ID}:${id}`
     await Promise.all([
-      db.collection('applications').deleteMany({ jobId, profileId }),
-      db.collection('materials').deleteMany({ jobId, profileId }),
+      db.collection('applications').deleteMany({ jobId }),
+      db.collection('materials').deleteMany({ jobId }),
       db.collection('automationRuns').deleteMany({ jobId }),
       db.collection('approvals').deleteMany({ jobId }),
     ])

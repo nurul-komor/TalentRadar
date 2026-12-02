@@ -334,6 +334,9 @@ describe('applications routes', () => {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ answers: [{ question: 'Why this role?', answer: 'x' }] }),
     })
-    expect(res.status).toBe(403)
+    // Applications are scoped per-profile: another profile's application reads as
+    // "not found" rather than forbidden (same convention as GET /:jobId), so the
+    // answer lookup — filtered by { jobId, profileId } — returns 404.
+    expect(res.status).toBe(404)
   })
 })

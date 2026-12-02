@@ -64,7 +64,10 @@ describe('runDiscovery', () => {
     expect(result).toEqual({ discovered: 1, duplicates: 0, errors: [] })
 
     const stored = await db.collection('jobs').findOne({ sourceJobId: '1' })
-    expect(stored?.status).toBe('discovered')
+    // Discovery auto-verifies on insert (see persistPosting: verifiedAt +
+    // verificationEvidence 'auto-verified on discovery'), so a freshly stored job
+    // lands as 'verified', not 'discovered'.
+    expect(stored?.status).toBe('verified')
     expect(stored?.normalizedUrl).toBe('https://remoteok.com/remote-jobs/1')
   })
 
@@ -138,7 +141,10 @@ describe('runDiscovery', () => {
     expect(result.errors[0]?.message).toMatch(/invalid url/i)
 
     const stored = await db.collection('jobs').findOne({ sourceJobId: '100' })
-    expect(stored?.status).toBe('discovered')
+    // Discovery auto-verifies on insert (see persistPosting: verifiedAt +
+    // verificationEvidence 'auto-verified on discovery'), so a freshly stored job
+    // lands as 'verified', not 'discovered'.
+    expect(stored?.status).toBe('verified')
     const notStored = await db.collection('jobs').findOne({ sourceJobId: '99' })
     expect(notStored).toBeNull()
   })
