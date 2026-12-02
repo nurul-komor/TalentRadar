@@ -801,7 +801,7 @@ export function ApplyDrawer({
                           résumé already lists these under Skills; your profile is left unchanged.
                         </p>
                       )}
-                      <div className="missing">
+                      <div className="flex flex-col gap-2 mt-1">
                         {reviewMissingSkills.map((skill) => (
                           <div className="mrow" key={skill}>
                             <b>{skill}</b>

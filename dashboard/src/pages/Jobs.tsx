@@ -417,8 +417,8 @@ function AnimatedSelect({
         aria-label={ariaLabel}
         onClick={() => setOpen((prev) => !prev)}
       >
-        {icon && <Icon name={icon} className="jv-field__icon" style={{ fontSize: 15 }} />}
-        <span className="jv-select__value">{selected?.label}</span>
+        {icon && <Icon name={icon} className="flex-none text-muted-text" style={{ fontSize: 15 }} />}
+        <span className="flex-1 min-w-0 text-left overflow-hidden text-ellipsis whitespace-nowrap">{selected?.label}</span>
         <Icon name="chevron-down-outline" className="jv-select__chevron" style={{ fontSize: 15 }} />
       </button>
       {open && (
@@ -532,9 +532,9 @@ function JobCard({
 }) {
   return (
     <article className="tcard row-in" style={{ '--i': index } as CSSProperties}>
-      <div className="tcard__top">
-        <div className="tcard__ident">
-          <span className="tcard__logo" aria-hidden="true">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="relative w-11 h-11 flex-none rounded-full flex items-center justify-center bg-surface-2 border border-line overflow-hidden" aria-hidden="true">
             <span className="tcard__logo-mono">{logoLabel}</span>
             {logoUrl && (
               <img
@@ -551,10 +551,10 @@ function JobCard({
         {saveControl && <div className="tcard__save">{saveControl}</div>}
       </div>
       {company && (
-        <div className="tcard__company">
+        <div className="flex items-center gap-1.5 mt-4 min-w-0">
           <span className="tcard__co-name">{company}</span>
           {verified && (
-            <Icon name="checkmark-circle" className="tcard__verified" style={{ fontSize: 15 }} aria-label="Verified" />
+            <Icon name="checkmark-circle" className="flex-none text-green-600" style={{ fontSize: 15 }} aria-label="Verified" />
           )}
         </div>
       )}
@@ -568,9 +568,9 @@ function JobCard({
           ))}
         </div>
       )}
-      <div className="tcard__foot">
-        <div className="tcard__stats">{stat}</div>
-        <div className="tcard__cta">{detailsNode}</div>
+      <div className="mt-4.5 pt-4 border-t border-line flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">{stat}</div>
+        <div className="flex-none">{detailsNode}</div>
       </div>
     </article>
   )
@@ -1052,7 +1052,7 @@ export function JobsPage() {
         Job Title / Keywords
       </label>
       <div className="jv-field__control">
-        <Icon name="search-outline" className="jv-field__icon" style={{ fontSize: 15 }} />
+        <Icon name="search-outline" className="flex-none text-muted-text" style={{ fontSize: 15 }} />
         <input
           id="jobs-keyword"
           ref={searchInputRef}
@@ -1379,7 +1379,7 @@ export function JobsPage() {
   const listKey = `${category}|${internetMode}|${savedMode}|${sortByMatch}|${sourceSelectionKey}|${datePosted}|${languagesKey}|${debouncedKeyword}|${offset}`
 
   const greetingName = userName || (email ? email.split('@')[0] : null)
-  const containerClass = viewMode === 'grid' ? 'jv-grid' : 'jv-list'
+  const containerClass = viewMode === 'grid' ? 'jv-grid' : 'flex flex-col gap-3.5 min-w-0'
 
   // Map tracked companies (from the seed list) to their website host, so jobs from
   // those companies get a real logo. Keyed by lowercased company name.
@@ -1561,7 +1561,7 @@ export function JobsPage() {
           Location
         </label>
         <div className="jv-field__control">
-          <Icon name="location-outline" className="jv-field__icon" style={{ fontSize: 15 }} />
+          <Icon name="location-outline" className="flex-none text-muted-text" style={{ fontSize: 15 }} />
           <input
             id="jobs-location"
             type="text"
@@ -1600,7 +1600,7 @@ export function JobsPage() {
   return (
     <div className="page-enter type-pro apple-ui jobs-v2">
       <PublicNav />
-      <div className="jv-shell">
+      <div className="px-6 pb-14">
         <main className="jv-main">
           <header ref={headerRef} className="jv-hero">
             <div className="hero-bg" aria-hidden="true" />
@@ -1643,7 +1643,7 @@ export function JobsPage() {
                     <span className="jv-ai-orbit__dot" />
                     <span className="jv-ai-orbit__dot" />
                   </div>
-                  <div className="jv-ai-card__head">
+                  <div className="flex items-start gap-3">
                     <span className="jv-ai-card__badge" aria-hidden="true">
                       <Icon name="sparkles-outline" style={{ fontSize: 17 }} />
                     </span>
@@ -1659,7 +1659,7 @@ export function JobsPage() {
                     </span>
                     <span className="jv-dropzone__label">Click to upload your CV</span>
                   </Link>
-                  <div className="jv-ai-analyze" aria-hidden="true">
+                  <div className="mt-3 flex items-center gap-2" aria-hidden="true">
                     <span className="jv-ai-analyze__bar" />
                     <span className="jv-ai-analyze__text">
                       AI matching<span className="jv-ai-dots" />
@@ -1673,7 +1673,7 @@ export function JobsPage() {
               )}
 
               <div className="jv-filters hero-reveal">
-                <div className="jv-filters__head">
+                <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="jv-filters__title">Filters</span>
                   <button type="button" onClick={clearFilters} disabled={!hasActiveFilters} className="clear-all">
                     Clear All
@@ -1715,7 +1715,7 @@ export function JobsPage() {
               </div>
 
               <div className="jv-results__scroll">
-              <div className="jv-results__meta">
+              <div className="flex items-center gap-3 flex-wrap">
                 <span className="count">
                   <b>{jobsCountLabel}</b>
                 </span>
@@ -1762,7 +1762,7 @@ export function JobsPage() {
                 <div className={containerClass} aria-hidden="true">
                   {[0, 1, 2, 3, 4, 5].map((i) => (
                     <div className="tcard tcard--sk" key={i}>
-                      <div className="tcard__top">
+                      <div className="flex items-center justify-between gap-3">
                         <div className="sk" style={{ width: 44, height: 44, borderRadius: '50%' }} />
                         <div className="sk" style={{ width: 28, height: 28, borderRadius: '50%' }} />
                       </div>
@@ -1809,7 +1809,7 @@ export function JobsPage() {
                         <b>No jobs found</b>
                         <span>Try widening your filters.</span>
                         {hasActiveFilters && (
-                          <button type="button" className="lp-chip on lp-empty-reset" onClick={clearFilters}>
+                          <button type="button" className="lp-chip on mt-3.5" onClick={clearFilters}>
                             Clear filters
                           </button>
                         )}

@@ -163,7 +163,7 @@ function AccountMenu({ variant, title, subtitle }: { variant: 'sidebar' | 'heade
 
   if (variant === 'header') {
     return (
-      <div className="app-mobile-header-account account-anchor" ref={anchorRef}>
+      <div className="app-mobile-header-account relative" ref={anchorRef}>
         <button
           type="button"
           className={`app-mobile-header-avatar${open ? ' current' : ''}`}
@@ -182,7 +182,7 @@ function AccountMenu({ variant, title, subtitle }: { variant: 'sidebar' | 'heade
   }
 
   return (
-    <div className="app-sidebar-foot account-anchor" ref={anchorRef}>
+    <div className="app-sidebar-foot relative" ref={anchorRef}>
       <button
         type="button"
         className="app-sidebar-foot-trigger"

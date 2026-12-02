@@ -5,14 +5,14 @@ export function Footer() {
   return (
     <footer>
       <div className="wrap">
-        <div className="foot-row">
+        <div className="flex justify-between gap-6 flex-wrap border-t border-line pt-9">
           <div className="foot-brand">
             <div className="brand">
               <Logo />
             </div>
             <p>A verified, scored remote-job feed, with a human approval gate before anything is ever submitted.</p>
           </div>
-          <div className="foot-cols">
+          <div className="flex gap-14 flex-wrap">
             <div className="foot-col">
               <h4>Product</h4>
               <Link to="/jobs">Jobs</Link>

@@ -427,8 +427,8 @@ export function LandingPage() {
           <div className="hero-reveal stack" aria-hidden="true">
             {HERO_NOTICE_CARDS.map((card, index) => (
               <div className={`fcard c${index + 1}`} key={card.company}>
-                <div className="fcard-top">
-                  <div className="fcard-co">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-[color:var(--surface-2)] text-[13px] font-bold tracking-tight text-muted-foreground">
                       {card.seal}
                     </span>
@@ -440,13 +440,13 @@ export function LandingPage() {
                   <ScoreRing score={card.score} size={40} strokeWidth={4} />
                 </div>
                 {/* AI match-score progress — fills on mount to visualise scoring. */}
-                <div className="fcard-match">
+                <div className="flex items-center gap-2 mt-3">
                   <span className="fcard-match-label">AI match</span>
                   <span className="fcard-match-track">
                     <i style={{ '--match-w': `${card.score}%`, animationDelay: `${0.5 + index * 0.18}s` } as CSSProperties} />
                   </span>
                 </div>
-                <div className="fcard-meta">
+                <div className="flex gap-1.5 mt-3 flex-wrap">
                   <Pill tone="verified">Verified open</Pill>
                   <Pill tone="mono">{card.sourceLabel}</Pill>
                 </div>
@@ -456,7 +456,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="band">
+      <section className="py-24">
         <div className="wrap">
           <div className="section-head">
             <div className="kicker">Freshly discovered</div>
@@ -473,11 +473,11 @@ export function LandingPage() {
             // Skeleton cards while loading.
             <div className="jobs-grid" aria-hidden="true">
               {[0, 1, 2].map((i) => (
-                <div className="jobcard lp-skel-card" key={i}>
-                  <div className="sk sk-line" style={{ width: '70%', height: 16 }} />
-                  <div className="sk sk-line" style={{ width: '45%' }} />
+                <div className="jobcard block" key={i}>
+                  <div className="sk h-3 mt-3" style={{ width: '70%', height: 16 }} />
+                  <div className="sk h-3 mt-3" style={{ width: '45%' }} />
                   <div className="sk sk-pills" />
-                  <div className="sk sk-line" style={{ width: '100%', marginTop: 18 }} />
+                  <div className="sk h-3 mt-3" style={{ width: '100%', marginTop: 18 }} />
                 </div>
               ))}
             </div>
@@ -496,7 +496,7 @@ export function LandingPage() {
               </div>
               <b>Nothing in this slice</b>
               <span>No freshly discovered roles match “{JOB_FILTERS.find((f) => f.id === jobFilter)?.label}” right now.</span>
-              <button type="button" className="lp-chip on lp-empty-reset" onClick={() => setJobFilter('all')}>
+              <button type="button" className="lp-chip on mt-3.5" onClick={() => setJobFilter('all')}>
                 Show all
               </button>
             </div>
@@ -549,7 +549,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <div className="stack-scroll">
+      <div className="relative">
       <section className="stack-card">
         <div className="wrap">
           {summary ? (
@@ -580,9 +580,9 @@ export function LandingPage() {
             <div className="stat-grid" aria-hidden="true">
               {[0, 1, 2, 3].map((i) => (
                 <div className="stat" key={i}>
-                  <div className="sk sk-line" style={{ width: '40%' }} />
+                  <div className="sk h-3 mt-3" style={{ width: '40%' }} />
                   <div className="sk sk-stat-n" />
-                  <div className="sk sk-line" style={{ width: '70%' }} />
+                  <div className="sk h-3 mt-3" style={{ width: '70%' }} />
                 </div>
               ))}
             </div>
@@ -820,7 +820,7 @@ export function LandingPage() {
       </section>
       </div>
 
-      <section className="band cta-band">
+      <section className="py-24 cta-band">
         <div className="hero-glow" />
         <div className="wrap" style={{ position: 'relative', zIndex: 1 }}>
           <h2>Stop refreshing ten job boards a day.</h2>

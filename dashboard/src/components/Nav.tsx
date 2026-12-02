@@ -221,7 +221,7 @@ export function AppNav() {
                       {link.label}
                     </MenuPrimitive.Item>
                   ))}
-                  <MenuPrimitive.Separator className="nav-account-sep" />
+                  <MenuPrimitive.Separator className="h-px bg-line my-1.5 mx-0.5 border-0" />
                   <MenuPrimitive.Item className="nav-account-item nav-account-item-danger" onClick={logout}>
                     Log out
                   </MenuPrimitive.Item>

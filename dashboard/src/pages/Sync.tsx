@@ -126,7 +126,7 @@ export function SyncPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap bento">
           <div className="tile span-12">
             <h3>Status</h3>

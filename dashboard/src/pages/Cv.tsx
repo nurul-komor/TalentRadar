@@ -158,7 +158,7 @@ export function CvPage() {
           <p>Upload a PDF or DOCX and we'll extract the text so it can be matched against job listings.</p>
         </div>
       </header>
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap" style={{ maxWidth: 720 }}>
           {loadError && (
             <div className="mb-4">

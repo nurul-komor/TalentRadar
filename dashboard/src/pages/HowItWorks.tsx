@@ -49,7 +49,7 @@ export function HowItWorksPage() {
         </div>
       </section>
 
-      <section className="band">
+      <section className="py-24">
         <div className="wrap">
           <div ref={pipelineRevealRef} className="pipeline">
             <div className="pnode reveal-pnode">

@@ -82,14 +82,14 @@ function firstNameOf(profile: Profile | null): string {
 // never collapses to an empty strip.
 function SegBar({ segments }: { segments: Array<{ value: number; color: string }> }) {
   const total = segments.reduce((sum, segment) => sum + segment.value, 0)
-  if (total === 0) return <div className="propbar" />
+  if (total === 0) return <div className="flex gap-0.5 h-2 rounded-full overflow-hidden bg-surface-2 mt-4.5" />
   return (
-    <div className="propbar">
+    <div className="flex gap-0.5 h-2 rounded-full overflow-hidden bg-surface-2 mt-4.5">
       {segments.map((segment, index) =>
         segment.value > 0 ? (
           <span
             key={index}
-            className="propbar-fill"
+            className="h-full"
             style={{ width: `${(segment.value / total) * 100}%`, background: segment.color }}
           />
         ) : null,
@@ -302,7 +302,7 @@ export function DashboardPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap">
           {/* Top-line metrics across the whole tracked pipeline. */}
           <div className="kpis">
@@ -310,7 +310,7 @@ export function DashboardPage() {
               <div className="kpi-ico">
                 <Icon name="briefcase-outline" />
               </div>
-              <div className="kpi-body">
+              <div className="min-w-0">
                 <div className="kpi-n">{totalTracked}</div>
                 <div className="kpi-l">Jobs tracked</div>
               </div>
@@ -319,7 +319,7 @@ export function DashboardPage() {
               <div className="kpi-ico">
                 <Icon name="people-outline" />
               </div>
-              <div className="kpi-body">
+              <div className="min-w-0">
                 <div className="kpi-n">{groupCounts.interviewing}</div>
                 <div className="kpi-l">Interviewing</div>
               </div>
@@ -328,7 +328,7 @@ export function DashboardPage() {
               <div className="kpi-ico">
                 <Icon name="ribbon-outline" />
               </div>
-              <div className="kpi-body">
+              <div className="min-w-0">
                 <div className="kpi-n">{groupCounts.offer}</div>
                 <div className="kpi-l">Offers</div>
               </div>
@@ -337,7 +337,7 @@ export function DashboardPage() {
               <div className="kpi-ico">
                 <Icon name={overdueCount > 0 ? 'alert-circle-outline' : 'time-outline'} />
               </div>
-              <div className="kpi-body">
+              <div className="min-w-0">
                 <div className="kpi-n">{overdueCount}</div>
                 <div className="kpi-l">Follow-ups due</div>
               </div>
@@ -525,14 +525,14 @@ export function DashboardPage() {
                             <Icon name="bookmark-outline" />
                           </span>
                         )}
-                        <span className="saved-info">
-                          <span className="saved-role">{job.title}</span>
+                        <span className="flex flex-col gap-0.5 min-w-0 flex-1">
+                          <span className="text-sm font-semibold text-fg whitespace-nowrap overflow-hidden text-ellipsis">{job.title}</span>
                           <span className="saved-co">
                             {job.company}
                             {job.location ? ` · ${job.location}` : ''}
                           </span>
-                          <span className="saved-meta">
-                            {salary && <span className="saved-salary">{salary}</span>}
+                          <span className="flex items-center flex-wrap gap-y-1 gap-x-2.5 mt-0.5">
+                            {salary && <span className="text-xs font-semibold text-fg-2">{salary}</span>}
                             {job.savedAt && (
                               <span className="saved-time">
                                 <Icon name="time-outline" /> Saved {relativeTimeFromNow(job.savedAt)}
@@ -540,7 +540,7 @@ export function DashboardPage() {
                             )}
                           </span>
                         </span>
-                        <Icon name="chevron-forward-outline" className="saved-chevron" />
+                        <Icon name="chevron-forward-outline" className="flex-none w-4 h-4 text-faint" />
                       </Link>
                     )
                   })}

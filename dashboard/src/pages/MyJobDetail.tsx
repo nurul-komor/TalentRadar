@@ -197,7 +197,7 @@ export function MyJobDetailPage() {
           <div className="job-head">
             <LogoChip name={job.company} size={56} />
             <div>
-              <div className="title-row">
+              <div className="flex items-center gap-3 flex-wrap">
                 <h1>{job.title}</h1>
                 {job.url && (
                   <a
@@ -230,7 +230,7 @@ export function MyJobDetailPage() {
                   <PostedAt value={job.createdAt} />
                 </span>
               </div>
-              <div className="fcard-meta" style={{ marginTop: 12 }}>
+              <div className="flex gap-1.5 mt-3 flex-wrap" style={{ marginTop: 12 }}>
                 <Pill tone={job.visibility === 'public' ? 'verified' : 'mono'}>
                   {job.visibility === 'public' ? 'Public' : 'Private'}
                 </Pill>
@@ -275,7 +275,7 @@ export function MyJobDetailPage() {
                   return (
                     <div className="bar-row" key={k}>
                       <span className="lbl">{SCORE_FACTOR_LABELS[k]}</span>
-                      <div className="bar-track">
+                      <div className="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
                         <div className="bar-fill" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="pct">
