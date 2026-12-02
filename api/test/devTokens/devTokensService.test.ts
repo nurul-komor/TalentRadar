@@ -8,6 +8,7 @@ import {
   listApiTokens,
   revokeApiToken,
   verifyApiToken,
+  revealApiToken,
 } from '../../src/devTokens/devTokensService'
 
 function uniqueDbName(): string {
@@ -77,5 +78,30 @@ describe('devTokensService', () => {
     const list = await listApiTokens(db, 'profile-1')
     expect(list).toHaveLength(1)
     expect(list[0]).not.toHaveProperty('tokenHash')
+    expect(list[0]).not.toHaveProperty('secret')
+  })
+
+  it('reveals the full secret to the owner', async () => {
+    const { token, record } = await createApiToken(db, 'profile-1', 'ChatGPT')
+    expect(await revealApiToken(db, 'profile-1', record.id)).toBe(token)
+  })
+
+  it('does not reveal a token to another profile', async () => {
+    const { record } = await createApiToken(db, 'profile-1', 'ChatGPT')
+    expect(await revealApiToken(db, 'profile-2', record.id)).toBeNull()
+  })
+
+  it('returns null revealing an invalid or unknown id', async () => {
+    expect(await revealApiToken(db, 'profile-1', 'not-an-objectid')).toBeNull()
+    expect(await revealApiToken(db, 'profile-1', new ObjectId().toString())).toBeNull()
+  })
+
+  it('returns null revealing an older token with no stored secret', async () => {
+    const { record } = await createApiToken(db, 'profile-1', 'ChatGPT')
+    // Simulate a token minted before the reveal feature (no `secret` stored).
+    await db
+      .collection('apiTokens')
+      .updateOne({ _id: new ObjectId(record.id) }, { $unset: { secret: '' } })
+    expect(await revealApiToken(db, 'profile-1', record.id)).toBeNull()
   })
 })

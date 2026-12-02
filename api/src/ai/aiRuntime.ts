@@ -6,6 +6,7 @@ import { createLocalEmbedder } from '../embeddings/localEmbedder.js'
 import { createResumeExtractor } from '../profile/resumeExtractor.js'
 import { createRequirementsExtractor } from '../scoring/requirementsExtractor.js'
 import { createMaterialsGenerator } from '../materials/materialsGenerator.js'
+import { createHumanizer } from '../materials/humanizer.js'
 import { createJobPageExtractor } from '../userJobs/userJobsService.js'
 import type { ResumeExtractor } from '../profile/types.js'
 import type { JobRequirementsExtractor } from '../scoring/types.js'
@@ -89,14 +90,19 @@ export async function createAiRuntime(db: Db, baseEnv: Env = process.env): Promi
       runtime.requirementsExtractor = llm
         ? createRequirementsExtractor(llm.provider, llm.requirements.model)
         : null
+      // Humanizer: a best-effort rewrite of the generated cover letter + CV. Runs
+      // on the cheap `requirements` model (a faithful rewrite, not authoring) and is
+      // on unless HUMANIZE_MATERIALS is explicitly set to "false".
+      const humanizeEnabled = (env.HUMANIZE_MATERIALS ?? 'true').toLowerCase() !== 'false'
       runtime.materialsGenerator = llm
-        ? // The keyword-coverage audit runs on the cheap `requirements` model —
-          // it compares two texts rather than authoring one.
+        ? // The keyword-coverage audit AND the humanizer run on the cheap
+          // `requirements` model — each compares/rewrites text rather than authoring it.
           createMaterialsGenerator(
             llm.provider,
             llm.materials.model,
             llm.materials.reasoning,
-            llm.requirements.model
+            llm.requirements.model,
+            humanizeEnabled ? createHumanizer(llm.provider, llm.requirements.model) : null
           )
         : null
       runtime.jobPageExtractor = llm

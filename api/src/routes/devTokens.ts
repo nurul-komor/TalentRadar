@@ -3,7 +3,12 @@ import type { Db } from 'mongodb'
 import { CreateApiTokenRequestSchema } from '@job-hunter/shared'
 import { createRequireAuth, type AuthVariables } from '../middleware/auth.js'
 import { createRequireAdmin } from '../middleware/admin.js'
-import { createApiToken, listApiTokens, revokeApiToken } from '../devTokens/devTokensService.js'
+import {
+  createApiToken,
+  listApiTokens,
+  revokeApiToken,
+  revealApiToken,
+} from '../devTokens/devTokensService.js'
 
 // Developer API token management. Admin-only (JWT + admin email) — the Developer page is
 // an admin surface. Tokens still can't be used to mint/revoke tokens or change the account
@@ -27,6 +32,14 @@ export function createDevTokenRoutes(db: Db, jwtSecret: string) {
     }
     const created = await createApiToken(db, c.get('profileId'), parsed.data.name)
     return c.json(created, 201)
+  })
+
+  // Reveal the full secret of a token the caller owns. Only works for tokens created with
+  // at-rest encryption configured (newer tokens); older ones return 404.
+  routes.get('/:id/reveal', async (c) => {
+    const token = await revealApiToken(db, c.get('profileId'), c.req.param('id'))
+    if (!token) return c.json({ error: 'token not available for reveal' }, 404)
+    return c.json({ token })
   })
 
   routes.delete('/:id', async (c) => {

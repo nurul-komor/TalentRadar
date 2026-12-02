@@ -7,6 +7,9 @@ import {
   buildSkillAuditUserPrompt,
 } from '../llm/prompts.js'
 import { computeMissingSkills } from './materialsService.js'
+// Type-only: humanizer.ts imports analyzeReadability from this module at runtime, so
+// keeping this a type import avoids a runtime require cycle (the type is erased).
+import type { Humanizer } from './humanizer.js'
 import type { GenerationResult, MaterialsGenerator } from './types'
 
 // Deviation from the plan (same precedent as M3b's requirementsExtractor.ts): `zodOutputFormat()`
@@ -307,11 +310,17 @@ const SKILL_AUDIT_JSON_SCHEMA = {
 // model re-reads the RAW posting against the finished résumé and reports skills the
 // requirements extractor never surfaced. Without it, coverage can only ever be as
 // complete as the extracted requirements list. Omit to disable the pass entirely.
+//
+// `humanizer` (optional) enables a best-effort rewrite of the cover letter and
+// tailored CV so they read more naturally — never changing any fact or (for the CV)
+// the ATS structure, and falling back to the original on any failure or drift. Omit
+// (or pass null) to disable the pass entirely.
 export function createMaterialsGenerator(
   provider: LlmProvider,
   model: string,
   reasoning: boolean,
-  auditModel?: string | null
+  auditModel?: string | null,
+  humanizer?: Humanizer | null
 ): MaterialsGenerator {
   return async ({ job, profile, requirements, cvOnly }): Promise<GenerationResult> => {
     // Normalize the extractor's output up front: it routinely emits raw
@@ -489,6 +498,21 @@ export function createMaterialsGenerator(
     ]).missing
     if (stillMissing.length > 0) {
       best = { ...best, tailoredCv: backfillMissingSkills(best.tailoredCv, stillMissing) }
+    }
+
+    // Best-effort humanization of the two prose/ATS documents (same accumulate-
+    // usage, never-fail contract as the retry and audit passes above). The
+    // humanizer validates its own output and returns the original on any fact or
+    // format drift, so `best` can only ever stay correct. Cover-letter text is
+    // empty in cvOnly mode and is skipped automatically.
+    if (humanizer) {
+      const [coverResult, cvResult] = await Promise.all([
+        humanizer({ text: best.coverLetter, kind: 'coverLetter' }),
+        humanizer({ text: best.tailoredCv, kind: 'resume' }),
+      ])
+      best = { ...best, coverLetter: coverResult.text, tailoredCv: cvResult.text }
+      usage.inputTokens += coverResult.usage.inputTokens + cvResult.usage.inputTokens
+      usage.outputTokens += coverResult.usage.outputTokens + cvResult.usage.outputTokens
     }
 
     return { content: best, model, usage }

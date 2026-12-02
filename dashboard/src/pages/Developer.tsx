@@ -21,6 +21,11 @@ export function DeveloperPage() {
   const [newSecret, setNewSecret] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // Full secrets revealed on demand (eye icon), keyed by token id. Kept only in memory.
+  const [revealed, setRevealed] = useState<Record<string, string>>({})
+  const [revealError, setRevealError] = useState<Record<string, string>>({})
+  const [revealingId, setRevealingId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   async function load() {
     setLoading(true)
@@ -88,6 +93,52 @@ export function DeveloperPage() {
       await navigator.clipboard.writeText(newSecret)
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
+    } catch {
+      /* clipboard blocked — user can select manually */
+    }
+  }
+
+  // Toggle the full secret for a row. If already shown, hide it; otherwise fetch it from
+  // the reveal endpoint (decrypted server-side) and keep it in memory only.
+  async function toggleReveal(token: ApiTokenView) {
+    setRevealError((prev) => {
+      const next = { ...prev }
+      delete next[token.id]
+      return next
+    })
+    if (revealed[token.id]) {
+      setRevealed((prev) => {
+        const next = { ...prev }
+        delete next[token.id]
+        return next
+      })
+      return
+    }
+    setRevealingId(token.id)
+    try {
+      const res = await apiFetch(`/dev-tokens/${token.id}/reveal`)
+      const body = await res.json().catch(() => null)
+      if (res.ok && body?.token) {
+        setRevealed((prev) => ({ ...prev, [token.id]: body.token as string }))
+      } else {
+        setRevealError((prev) => ({
+          ...prev,
+          [token.id]:
+            'This token can’t be shown — it was created before reveal was enabled. Create a new one to use this feature.',
+        }))
+      }
+    } finally {
+      setRevealingId(null)
+    }
+  }
+
+  async function copyRevealed(token: ApiTokenView) {
+    const value = revealed[token.id]
+    if (!value) return
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedId(token.id)
+      setTimeout(() => setCopiedId((id) => (id === token.id ? null : id)), 1800)
     } catch {
       /* clipboard blocked — user can select manually */
     }
@@ -206,21 +257,59 @@ export function DeveloperPage() {
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 font-mono text-[11.5px] text-[var(--muted-text)]">
-                    {t.prefix}••••••  ·  created {formatDate(t.createdAt)}  ·  last used {formatDate(t.lastUsedAt)}
-                  </div>
+                  {revealed[t.id] ? (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <code className="overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-[11.5px] text-[var(--fg)]">
+                        {revealed[t.id]}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => copyRevealed(t)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--muted-text)] transition-colors hover:text-[var(--fg)]"
+                      >
+                        <Icon
+                          name={copiedId === t.id ? 'checkmark-outline' : 'copy-outline'}
+                          style={{ fontSize: 13 }}
+                        />
+                        {copiedId === t.id ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 font-mono text-[11.5px] text-[var(--muted-text)]">
+                      {t.prefix}••••••  ·  created {formatDate(t.createdAt)}  ·  last used {formatDate(t.lastUsedAt)}
+                    </div>
+                  )}
+                  {revealError[t.id] && (
+                    <div className="mt-1 text-[11.5px] text-[var(--muted-text)]">{revealError[t.id]}</div>
+                  )}
                 </div>
-                {!t.revokedAt && (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => revoke(t)}
-                    disabled={busyId === t.id}
+                    onClick={() => toggleReveal(t)}
+                    disabled={revealingId === t.id}
+                    aria-label={revealed[t.id] ? 'Hide token' : 'View token'}
+                    title={revealed[t.id] ? 'Hide token' : 'View token'}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 py-1.5 text-[12px] font-medium text-[var(--muted-text)] transition-colors hover:text-[var(--fg)] disabled:opacity-50"
                   >
-                    <Icon name="trash-outline" style={{ fontSize: 14 }} />
-                    Revoke
+                    <Icon
+                      name={revealed[t.id] ? 'eye-off-outline' : 'eye-outline'}
+                      style={{ fontSize: 14 }}
+                    />
+                    {revealed[t.id] ? 'Hide' : revealingId === t.id ? '…' : 'View'}
                   </button>
-                )}
+                  {!t.revokedAt && (
+                    <button
+                      type="button"
+                      onClick={() => revoke(t)}
+                      disabled={busyId === t.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 py-1.5 text-[12px] font-medium text-[var(--muted-text)] transition-colors hover:text-[var(--fg)] disabled:opacity-50"
+                    >
+                      <Icon name="trash-outline" style={{ fontSize: 14 }} />
+                      Revoke
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

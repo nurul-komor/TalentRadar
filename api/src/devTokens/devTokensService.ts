@@ -47,6 +47,8 @@ export async function createApiToken(
     name,
     prefix,
     tokenHash: hash,
+    // Stored so the owner can re-view the full token later (eye icon on the Developer page).
+    secret,
     createdAt: now,
     lastUsedAt: null,
     revokedAt: null,
@@ -73,6 +75,21 @@ export async function revokeApiToken(db: Db, profileId: string, id: string): Pro
     { $set: { revokedAt: new Date().toISOString() } }
   )
   return result.modifiedCount > 0
+}
+
+// Return the full secret for a token the caller owns, or null when the id is invalid,
+// owned by someone else, or has no stored secret (an older token created before this
+// feature). Scoped by profileId so a caller can't reveal another user's token.
+export async function revealApiToken(
+  db: Db,
+  profileId: string,
+  id: string
+): Promise<string | null> {
+  if (!ObjectId.isValid(id)) return null
+  const doc = (await db
+    .collection(COLLECTION)
+    .findOne({ _id: new ObjectId(id), profileId })) as StoredApiToken | null
+  return doc?.secret ?? null
 }
 
 // Resolve a presented secret to its owning profileId, or null when it's unknown or
