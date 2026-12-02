@@ -210,7 +210,7 @@ export function AdminUsersPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap">
           {error && (
             <div className="mb-4">
@@ -219,7 +219,7 @@ export function AdminUsersPage() {
           )}
 
           {/* Toolbar: search · sort */}
-          <div className="jt-toolbar">
+          <div className="flex items-center gap-3.5 flex-wrap mt-7">
             <div className="jt-search">
               <Icon name="search-outline" />
               <input
@@ -252,7 +252,7 @@ export function AdminUsersPage() {
           </div>
 
           {/* Stat row doubles as a filter */}
-          <div className="jt-stats">
+          <div className="flex gap-2.5 mt-5 overflow-x-auto pb-1">
             {FILTERS.map((item) => (
               <button
                 key={item.key}
@@ -548,7 +548,7 @@ export function AdminUsersPage() {
                 </div>
               </div>
             </div>
-            <div className="jt-drawer-foot" style={{ justifyContent: 'flex-end' }}>
+            <div className="flex items-center gap-2.5 py-4 px-6 border-t border-line" style={{ justifyContent: 'flex-end' }}>
               <Button variant="ghost" onClick={() => setConfirmTargets(null)} disabled={deleting}>
                 Cancel
               </Button>

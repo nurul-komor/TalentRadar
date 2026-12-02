@@ -325,7 +325,7 @@ export function SourcesPage() {
 
       {/* Full-width stacking panels — each section pins and the next scrolls up
           over it (shared .stack-scroll / .stack-card system). */}
-      <div className="stack-scroll">
+      <div className="relative">
       {SOURCE_GROUPS.map((group) => (
         <section key={group.title} className="stack-card">
           <div className="wrap">

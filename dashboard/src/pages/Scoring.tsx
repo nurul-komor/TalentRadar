@@ -122,7 +122,7 @@ export function ScoringPage() {
         </div>
       </section>
 
-      <div className="stack-scroll">
+      <div className="relative">
       <section className="stack-card">
         <div className="wrap">
           <div className="formula">

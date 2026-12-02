@@ -345,7 +345,7 @@ export function AddJobPage() {
         <section className="psec" style={{ marginTop: 36 }}>
           <h2>My jobs {jobs.length > 0 && <span className="add-job-count">({jobs.length})</span>}</h2>
           {jobsLoading ? (
-            <div className="add-job-list" aria-hidden="true">
+            <div className="flex flex-col gap-2.5 mt-2" aria-hidden="true">
               {[0, 1, 2].map((i) => (
                 <div className="skeleton" key={i} style={{ gridTemplateColumns: '1fr' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -358,10 +358,10 @@ export function AddJobPage() {
           ) : jobs.length === 0 ? (
             <p style={{ color: 'var(--muted-text)' }}>No jobs added yet. Sync a link or add one manually above.</p>
           ) : (
-            <div className="add-job-list">
+            <div className="flex flex-col gap-2.5 mt-2">
               {jobs.map((job) => (
                 <div className="add-job-card" key={job._id}>
-                  <div className="aj-main">
+                  <div className="min-w-0">
                     <div className="aj-title">{job.title}</div>
                     <div className="aj-meta">
                       <span><Icon name="business-outline" /> {job.company}</span>
@@ -373,7 +373,7 @@ export function AddJobPage() {
                       )}
                     </div>
                   </div>
-                  <div className="aj-actions">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Pill tone={job.visibility === 'public' ? 'verified' : 'mono'}>
                       {job.visibility === 'public' ? 'Public' : 'Private'}
                     </Pill>

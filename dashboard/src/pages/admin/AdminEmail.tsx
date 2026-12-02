@@ -109,7 +109,7 @@ export function AdminEmailPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap" style={{ display: 'grid', gap: 20, maxWidth: 720 }}>
           {error && <FormError message={error} />}
 

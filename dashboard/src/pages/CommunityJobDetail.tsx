@@ -130,7 +130,7 @@ export function CommunityJobDetailPage() {
           <div className="job-head">
             <LogoChip name={job.company} size={56} />
             <div>
-              <div className="title-row">
+              <div className="flex items-center gap-3 flex-wrap">
                 <h1>{job.title}</h1>
                 {job.url && (
                   <a
@@ -163,7 +163,7 @@ export function CommunityJobDetailPage() {
                   {formatDate(job.createdAt)}
                 </span>
               </div>
-              <div className="fcard-meta" style={{ marginTop: 12 }}>
+              <div className="flex gap-1.5 mt-3 flex-wrap" style={{ marginTop: 12 }}>
                 <Pill tone="verified">Community</Pill>
                 <Pill tone="mono">Shared by a member</Pill>
               </div>

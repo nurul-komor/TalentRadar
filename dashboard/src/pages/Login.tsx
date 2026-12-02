@@ -72,7 +72,7 @@ export function LoginPage() {
   return (
     <div className="auth apple-ui">
       <div className="auth-form-side">
-        <div className="auth-top">
+        <div className="flex justify-between items-center">
           <Link to="/" className="brand">
             <Logo />
           </Link>
@@ -158,8 +158,8 @@ export function LoginPage() {
             <div className="stack" aria-hidden="true">
               {summary.featuredJobs.slice(0, 2).map((job, index) => (
                 <div className={`fcard c${index + 1}`} key={job._id}>
-                  <div className="fcard-top">
-                    <div className="fcard-co">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <LogoChip name={job.company} />
                       <div>
                         <div className="fcard-role">{job.title}</div>
@@ -167,7 +167,7 @@ export function LoginPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="fcard-meta">
+                  <div className="flex gap-1.5 mt-3 flex-wrap">
                     <Pill tone="verified">Verified open</Pill>
                     <Pill tone="mono">{SOURCE_LABELS[job.sourceId] ?? job.sourceId}</Pill>
                   </div>

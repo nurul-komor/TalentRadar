@@ -100,7 +100,7 @@ export function SuggestionsPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap">
           {error && (
             <div className="mb-4">

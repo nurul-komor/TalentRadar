@@ -270,7 +270,7 @@ export function ApplicationsPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap">
           {listError && (
             <div className="mb-4">
@@ -279,7 +279,7 @@ export function ApplicationsPage() {
           )}
 
           {/* Toolbar: view toggle · search · actions */}
-          <div className="jt-toolbar">
+          <div className="flex items-center gap-3.5 flex-wrap mt-7">
             <div className="jt-viewtoggle" role="tablist" aria-label="View">
               <button
                 type="button"
@@ -323,7 +323,7 @@ export function ApplicationsPage() {
 
           {/* Stat row doubles as a status filter */}
           {hasJobs && (
-            <div className="jt-stats">
+            <div className="flex gap-2.5 mt-5 overflow-x-auto pb-1">
               <button
                 type="button"
                 className={`jt-stat${statusFilter === null ? ' on' : ''}`}
@@ -524,7 +524,7 @@ function BoardColumn({
         <span className="t">{meta.label}</span>
         <span className="n">{columnJobs.length}</span>
       </div>
-      <div className="jt-col-body">
+      <div className="flex flex-col gap-2.5 min-h-6">
         {columnJobs.map((job) => (
           <BoardCard key={job._id} job={job} onOpen={onOpen} />
         ))}
@@ -572,7 +572,7 @@ function BoardCardBody({ job }: { job: TrackedJob }) {
           <small>{job.company}</small>
         </div>
       </div>
-      <div className="jt-card-meta">
+      <div className="flex gap-1.5 flex-wrap mt-2.5">
         {job.locationType && <span className="jt-tag">{LOCATION_TYPE_LABELS[job.locationType]}</span>}
         {job.location && <span className="jt-tag muted">{job.location}</span>}
         {job.materialsJobId && (
@@ -674,7 +674,7 @@ function MaterialsPanel({ materialsJobId, jobTitle }: { materialsJobId: string; 
   ]
 
   return (
-    <div className="jt-materials">
+    <div className="mt-5.5 pt-5 border-t border-line">
       <div className="jt-materials-h">
         <Icon name="sparkles-outline" />
         Generated materials
@@ -840,7 +840,7 @@ function JobDrawer({ editing, form, set, error, saving, onClose, onSave, onDelet
           )}
         </div>
 
-        <div className="jt-drawer-foot">
+        <div className="flex items-center gap-2.5 py-4 px-6 border-t border-line">
           {onDelete && (
             <Button variant="ghost" onClick={onDelete} disabled={saving}>
               <Icon name="trash-outline" /> Remove
@@ -947,7 +947,7 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
               Save a job or start an application first.
             </p>
           ) : (
-            <div className="jt-import-list">
+            <div className="flex flex-col gap-2.5">
               {sources.map((source) => (
                 <div key={`${source.kind}-${source.id}`} className="jt-import-row">
                   <LogoChip name={source.subtitle} size={30} />

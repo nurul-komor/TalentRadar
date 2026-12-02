@@ -211,7 +211,7 @@ export function JobDetailPage() {
           <div className="job-head">
             <LogoChip name={job.company} size={56} logoUrl={sourceLogoUrl(job.sourceId)} />
             <div>
-              <div className="title-row">
+              <div className="flex items-center gap-3 flex-wrap">
                 <h1>{job.title}</h1>
                 <a
                   href={job.normalizedUrl}
@@ -242,7 +242,7 @@ export function JobDetailPage() {
                   {formatDate(job.postedAt)}
                 </span>
               </div>
-              <div className="fcard-meta" style={{ marginTop: 12 }}>
+              <div className="flex gap-1.5 mt-3 flex-wrap" style={{ marginTop: 12 }}>
                 {job.status === 'verified' ? (
                   <Pill tone="verified">Verified open</Pill>
                 ) : (
@@ -324,7 +324,7 @@ export function JobDetailPage() {
                   return (
                     <div className="bar-row" key={key}>
                       <span className="lbl">{SCORE_LABELS[k]}</span>
-                      <div className="bar-track">
+                      <div className="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
                         <div className="bar-fill" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="pct">

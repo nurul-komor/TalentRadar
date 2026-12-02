@@ -98,7 +98,7 @@ export function GenerationLoader({ open, kind }: { open: boolean; kind: 'cv' | '
   return (
     <div className="gen-loader" role="status" aria-live="polite" data-closing={closing || undefined}>
       <div className="gen-loader__inner">
-        <ul className="gen-loader__list">
+        <ul className="list-none m-0 p-0 flex flex-col gap-5.5">
           {steps.map((label, i) => {
             const state = i < active ? 'done' : i === active ? 'active' : 'todo'
             return (

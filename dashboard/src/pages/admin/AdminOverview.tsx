@@ -56,7 +56,7 @@ function AdminKpi({
       <div className="kpi-ico">
         <Icon name={icon} />
       </div>
-      <div className="kpi-body">
+      <div className="min-w-0">
         <div className="kpi-n tabular-nums">
           {value === null ? (
             <span className="sk" style={{ display: 'inline-block', height: 28, width: '58%' }} />
@@ -73,14 +73,14 @@ function AdminKpi({
 // Horizontal proportion bar (restrained: accent + neutral only), as on the dashboard.
 function SegBar({ segments }: { segments: Array<{ value: number; color: string }> }) {
   const total = segments.reduce((sum, segment) => sum + segment.value, 0)
-  if (total === 0) return <div className="propbar" />
+  if (total === 0) return <div className="flex gap-0.5 h-2 rounded-full overflow-hidden bg-surface-2 mt-4.5" />
   return (
-    <div className="propbar">
+    <div className="flex gap-0.5 h-2 rounded-full overflow-hidden bg-surface-2 mt-4.5">
       {segments.map((segment, index) =>
         segment.value > 0 ? (
           <span
             key={index}
-            className="propbar-fill"
+            className="h-full"
             style={{ width: `${(segment.value / total) * 100}%`, background: segment.color }}
           />
         ) : null,
@@ -182,7 +182,7 @@ export function AdminOverviewPage() {
         </div>
       </header>
 
-      <section className="page-pad">
+      <section className="pt-0 pb-24">
         <div className="wrap" ref={revealRef}>
           <div className="kpis">
             <AdminKpi accent icon="people-outline" value={userCount} label="Total users" />
@@ -201,11 +201,11 @@ export function AdminOverviewPage() {
                     <span className="saved-badge">
                       <Icon name={icon} />
                     </span>
-                    <span className="saved-info">
-                      <span className="saved-role">{label}</span>
+                    <span className="flex flex-col gap-0.5 min-w-0 flex-1">
+                      <span className="text-sm font-semibold text-fg whitespace-nowrap overflow-hidden text-ellipsis">{label}</span>
                       <span className="saved-co">{desc}</span>
                     </span>
-                    <Icon name="chevron-forward-outline" className="saved-chevron" />
+                    <Icon name="chevron-forward-outline" className="flex-none w-4 h-4 text-faint" />
                   </Link>
                 ))}
               </div>
@@ -305,8 +305,8 @@ export function AdminOverviewPage() {
                       <span className="avatar" aria-hidden="true">
                         {initialsFor(user)}
                       </span>
-                      <span className="saved-info">
-                        <span className="saved-role">{displayNameFor(user)}</span>
+                      <span className="flex flex-col gap-0.5 min-w-0 flex-1">
+                        <span className="text-sm font-semibold text-fg whitespace-nowrap overflow-hidden text-ellipsis">{displayNameFor(user)}</span>
                         <span className="saved-co">{user.email}</span>
                       </span>
                       <span className="saved-time">
