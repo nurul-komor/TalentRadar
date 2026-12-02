@@ -7,3 +7,7 @@ dist/
 .vercel
 .env*
 resumes/
+
+# Local dev-token sender (keep the token out of git)
+.jobhunter.token
+jobs.json
